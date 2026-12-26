@@ -12,7 +12,7 @@ export function PaystoneMark({ className }: { className?: string }) {
       height={770}
       unoptimized
       aria-hidden="true"
-      className={cn("h-8 w-auto shrink-0 mix-blend-screen object-contain", className)}
+      className={cn("h-8 w-auto shrink-0 object-contain", className)}
     />
   );
 }
