@@ -44,7 +44,8 @@ export function safeEqualHex(a: string, b: string): boolean {
   return crypto.timingSafeEqual(left, right);
 }
 
-const SENSITIVE_KEY = /pass(word|phrase)?|secret|token|cvc|cvv|pan|card_?number|otp|mfa/i;
+const SENSITIVE_KEY =
+  /pass(word|phrase)?|secret|token|cvc|cvv|pan|card_?number|otp|mfa|api[-_]?key|private[-_]?key|cookie/i;
 
 /** Retire tout champ sensible avant écriture dans un journal. */
 export function redactMetadata(value: unknown): string {

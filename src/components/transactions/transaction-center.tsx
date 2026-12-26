@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Download, FileText, Search } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
+import { EmptyState } from "@/components/ui/empty-state";
 import { TransactionRow } from "@/components/transaction-row";
 import { formatDateTime, formatMoney, pluralize } from "@/lib/format";
 import { groupTransactionsByDay } from "@/lib/transactions";
@@ -133,10 +134,10 @@ export function TransactionCenter({
       </section>
 
       {groups.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-ivory/15 bg-ivory/[0.02] px-6 py-16 text-center">
-          <p className="text-sm font-medium text-ivory">Aucune transaction pour ces critères</p>
-          <p className="mt-1 text-xs text-ivory/45">Ajustez votre recherche ou vos filtres.</p>
-        </div>
+        <EmptyState
+          title="Aucune transaction pour ces critères"
+          description="Ajustez votre recherche ou vos filtres pour retrouver les opérations de vos cartes."
+        />
       ) : (
         <div className="space-y-5">
           {groups.map((group) => (

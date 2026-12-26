@@ -80,7 +80,7 @@ export function VirtualCard({
       role="img"
       aria-label={ariaLabel}
       className={cn(
-        "vcard relative aspect-[1.586/1] w-full select-none overflow-hidden rounded-[22px]",
+        "vcard vcard-sheen relative aspect-[1.586/1] w-full select-none overflow-hidden rounded-[22px]",
         singleUse ? "text-night-deep" : "text-ivory",
         className,
       )}

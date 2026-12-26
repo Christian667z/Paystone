@@ -318,12 +318,21 @@ export function stripeRetrieveCard(cardId: string, options: { expandSecrets?: bo
   return stripeRequest<StripeCard>("GET", `/issuing/cards/${encodeURIComponent(cardId)}`, params);
 }
 
-export async function stripeListCards(cardholderId: string): Promise<StripeCard[]> {
-  const response = await stripeRequest<{ data: StripeCard[]; has_more?: boolean }>("GET", "/issuing/cards", {
-    cardholder: cardholderId,
-    limit: 100,
-  });
-  return response.data ?? [];
+export async function stripeListCards(cardholderId: string, maxPages = 10): Promise<StripeCard[]> {
+  const all: StripeCard[] = [];
+  let startingAfter: string | undefined;
+  for (let page = 0; page < maxPages; page++) {
+    const response = await stripeRequest<{ data: StripeCard[]; has_more?: boolean }>("GET", "/issuing/cards", {
+      cardholder: cardholderId,
+      limit: 100,
+      ...(startingAfter ? { starting_after: startingAfter } : {}),
+    });
+    const rows = response.data ?? [];
+    all.push(...rows);
+    if (!response.has_more || rows.length === 0) break;
+    startingAfter = rows[rows.length - 1].id;
+  }
+  return all;
 }
 
 export interface StripeCardUpdateInput {
@@ -340,13 +349,21 @@ export function stripeUpdateCard(cardId: string, input: StripeCardUpdateInput): 
 
 /* ------------------------------ Autorisations ------------------------------ */
 
-export async function stripeListAuthorizations(cardholderId: string): Promise<StripeAuthorization[]> {
-  const response = await stripeRequest<{ data: StripeAuthorization[]; has_more?: boolean }>(
-    "GET",
-    "/issuing/authorizations",
-    { cardholder: cardholderId, limit: 100 },
-  );
-  return response.data ?? [];
+export async function stripeListAuthorizations(cardholderId: string, maxPages = 10): Promise<StripeAuthorization[]> {
+  const all: StripeAuthorization[] = [];
+  let startingAfter: string | undefined;
+  for (let page = 0; page < maxPages; page++) {
+    const response = await stripeRequest<{ data: StripeAuthorization[]; has_more?: boolean }>(
+      "GET",
+      "/issuing/authorizations",
+      { cardholder: cardholderId, limit: 100, ...(startingAfter ? { starting_after: startingAfter } : {}) },
+    );
+    const rows = response.data ?? [];
+    all.push(...rows);
+    if (!response.has_more || rows.length === 0) break;
+    startingAfter = rows[rows.length - 1].id;
+  }
+  return all;
 }
 
 export interface StripeTestAuthorizationInput {

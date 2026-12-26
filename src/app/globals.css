@@ -97,9 +97,41 @@ body {
   }
 
   .glass {
-    background: rgba(8, 8, 8, 0.72);
+    background: rgba(13, 25, 39, 0.78);
     backdrop-filter: blur(18px);
     -webkit-backdrop-filter: blur(18px);
+  }
+
+  .glass-panel {
+    background: linear-gradient(160deg, rgba(217, 193, 142, 0.05), rgba(20, 36, 56, 0.55) 45%, rgba(13, 25, 39, 0.85));
+    border: 1px solid rgba(245, 242, 234, 0.08);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+
+  .gold-hairline {
+    background: linear-gradient(90deg, transparent, rgba(217, 193, 142, 0.45), transparent);
+  }
+
+  /* Reflet champagne au survol des cartes */
+  .vcard-sheen::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 15;
+    pointer-events: none;
+    background: linear-gradient(115deg, transparent 28%, rgba(245, 242, 234, 0.22) 48%, rgba(217, 193, 142, 0.12) 54%, transparent 72%);
+    transform: translateX(-120%);
+    transition: transform 700ms ease;
+  }
+  .vcard-sheen:hover::after {
+    transform: translateX(120%);
+  }
+
+  .skeleton {
+    background: linear-gradient(90deg, rgba(245, 242, 234, 0.04) 25%, rgba(217, 193, 142, 0.08) 50%, rgba(245, 242, 234, 0.04) 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.6s ease-in-out infinite;
   }
 
   .text-gradient-gold {
@@ -174,6 +206,16 @@ body {
   color: #F5F2EA;
 }
 
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+:focus-visible {
+  outline: 2px solid #D9C18E;
+  outline-offset: 2px;
+}
+
 /* Accessibilité : mouvement réduit */
 @media (prefers-reduced-motion: reduce) {
   html {
@@ -182,8 +224,11 @@ body {
   .animate-floaty,
   .animate-floaty-slow,
   .animate-glow-drift,
-  .animate-pulse-soft {
+  .animate-pulse-soft,
+  .skeleton,
+  .vcard-sheen::after {
     animation: none !important;
+    transition: none !important;
   }
 }
 

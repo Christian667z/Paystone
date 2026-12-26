@@ -23,9 +23,11 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm build
+      - run: pnpm test:e2e
       - run: pnpm db:verify
         env:
           PAYSTONE_DB_PATH: ./data/ci.db
+          PAYSTONE_MASTER_KEY: ci-master-key-paystone-0123456789
       - name: Audit de dépendances (informatif)
         run: pnpm audit --prod || true
 

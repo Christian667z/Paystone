@@ -231,6 +231,38 @@ function migrateSqlite(db: DatabaseSync): void {
       db.exec("COMMIT");
     } catch (e) { db.exec("ROLLBACK"); throw e; }
   }
+  if (!applied.has(4)) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS jobs (
+          id TEXT PRIMARY KEY,
+          type TEXT NOT NULL,
+          payload TEXT NOT NULL DEFAULT '{}',
+          status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','processing','done','failed')),
+          attempts INTEGER NOT NULL DEFAULT 0,
+          max_attempts INTEGER NOT NULL DEFAULT 5,
+          available_at INTEGER NOT NULL,
+          last_error TEXT,
+          created_at INTEGER NOT NULL,
+          updated_at INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_jobs_due ON jobs(status, available_at);
+        CREATE TABLE IF NOT EXISTS admin_approvals (
+          id TEXT PRIMARY KEY,
+          action TEXT NOT NULL,
+          actor_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          approver_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          payload TEXT NOT NULL,
+          created_at INTEGER NOT NULL,
+          expires_at INTEGER NOT NULL,
+          used_at INTEGER
+        );
+      `);
+      db.prepare("INSERT INTO schema_migrations (version, applied_at) VALUES (4, ?)").run(now);
+      db.exec("COMMIT");
+    } catch (e) { db.exec("ROLLBACK"); throw e; }
+  }
 }
 
 function sqliteConnection(db: DatabaseSync): SqlConnection {
@@ -412,6 +444,9 @@ export async function closeDb(): Promise<void> {
 export async function getMasterKey(): Promise<Buffer> {
   const fromEnv = process.env.PAYSTONE_MASTER_KEY?.trim();
   if (fromEnv) return crypto.createHash("sha256").update(fromEnv).digest();
+  if (process.env.NODE_ENV === "production" && process.env.PAYSTONE_ALLOW_EPHEMERAL_KEY !== "1") {
+    throw new Error("PAYSTONE_MASTER_KEY est obligatoire en production (KMS externe attendu).");
+  }
   const db = await getDb();
   const row = await db.prepare("SELECT value FROM app_settings WHERE key = 'master_key'").get<{ value: string }>();
   if (row) return Buffer.from(row.value, "hex");

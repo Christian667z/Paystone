@@ -158,6 +158,45 @@ export default async function AdminPage() {
           </ul>
         </section>
 
+        <div className="grid gap-6 lg:grid-cols-2">
+          <section className="rounded-2xl border border-ivory/[0.08] bg-ivory/[0.025] p-6">
+            <h2 className="text-base font-semibold">Comptes récents</h2>
+            <div className="mt-4 overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="uppercase tracking-wider text-ivory/40">
+                  <tr><th className="pb-3">Compte</th><th className="pb-3">Rôle</th><th className="pb-3">MFA</th></tr>
+                </thead>
+                <tbody className="divide-y divide-ivory/[0.06] text-ivory/75">
+                  {data.usersList.map((u) => (
+                    <tr key={u.id}>
+                      <td className="py-2.5 truncate max-w-[180px]">{u.email}</td>
+                      <td className="py-2.5">{u.role}</td>
+                      <td className="py-2.5">{u.mfaEnabled ? "Actif" : "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section className="rounded-2xl border border-ivory/[0.08] bg-ivory/[0.025] p-6">
+            <h2 className="text-base font-semibold">File de tâches</h2>
+            <p className="mt-1 text-xs text-ivory/45">Tâches persistantes avec retry à backoff exponentiel.</p>
+            {data.jobs.length === 0 ? (
+              <p className="mt-3 text-xs text-ivory/45">Aucune tâche en file.</p>
+            ) : (
+              <ul className="mt-4 divide-y divide-ivory/[0.06] text-xs">
+                {data.jobs.map((j) => (
+                  <li key={j.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                    <span className="font-mono text-ivory/75">{j.type}</span>
+                    <span className="text-gold-300">{j.status} · {j.attempts} essai(s)</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+
         <section className="rounded-2xl border border-ivory/[0.08] bg-ivory/[0.025] p-6">
           <h2 className="text-base font-semibold">Journal d&apos;audit (50 derniers événements)</h2>
           <div className="mt-4 overflow-x-auto">

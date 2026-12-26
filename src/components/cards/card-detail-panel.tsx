@@ -21,7 +21,7 @@ import { SimulateDialog, type SimulateResult } from "@/components/cards/simulate
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { FieldError, FormAlert, Input, Label } from "@/components/ui/form";
-import { VirtualCard } from "@/components/virtual-card";
+import { InteractiveVirtualCard } from "@/components/cards/interactive-virtual-card";
 import { ApiClientError, apiRequest } from "@/lib/api-client";
 import type { AppMode } from "@/lib/config";
 import { centsToInput, formatCardNumber, formatExpiry } from "@/lib/format";
@@ -262,7 +262,7 @@ export function CardDetailPanel({
   return (
     <>
       <div>
-        <VirtualCard
+        <InteractiveVirtualCard
           kind={card.kind}
           status={card.status}
           used={card.used}

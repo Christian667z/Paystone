@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ArrowDownToLine, CircleAlert, CreditCard, RefreshCw, Wallet } from "lucide-react";
+import { AnimatedBalance } from "@/components/wallet/animated-balance";
 import { DepositForm } from "@/components/wallet/deposit-form";
 import { FxConverter } from "@/components/wallet/fx-converter";
 import { Badge } from "@/components/status-badge";
@@ -51,7 +52,7 @@ export default async function WalletPage() {
               <Badge tone="active">{w.status}</Badge>
             </div>
             <p className="mt-4 font-mono text-3xl font-semibold tracking-tight text-ivory tabular-nums">
-              {formatMoney(w.availableBalance, w.currency)}
+              <AnimatedBalance amountMinor={w.availableBalance} currency={w.currency} />
             </p>
             <p className="mt-1.5 text-xs text-ivory/40">
               Fonds réservés : {formatMoney(w.reservedBalance, w.currency)}

@@ -1,4 +1,4 @@
-import { assertMfaIfEnabled } from "@/lib/auth";
+import { requireAdminStepUp, assertAdminDualControl } from "@/lib/security/dual-control";
 import { handleApiError, readJson, requireApiUser, requireRole } from "@/lib/http";
 import { setFeeConfig } from "@/modules/pricing/pricing";
 import { z } from "zod";
@@ -15,7 +15,8 @@ export async function POST(req: Request) {
   try {
     const user = await requireApiUser(req);
     requireRole(user, ["admin"]);
-    await assertMfaIfEnabled(user, req.headers.get("x-mfa-code") ?? undefined);
+    await requireAdminStepUp(user, req);
+    await assertAdminDualControl(user, req);
     const fee = await setFeeConfig(schema.parse(await readJson(req)), user.id);
     return Response.json({ ok: true, data: fee }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {

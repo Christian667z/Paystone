@@ -42,6 +42,12 @@ export async function getAdminOverview() {
     .prepare("SELECT id, user_id, email, subject, body, status, created_at FROM support_tickets ORDER BY created_at DESC LIMIT 50")
     .all<{ id: string; user_id: string | null; email: string; subject: string; body: string; status: string; created_at: number }>();
   const notifRow = await db.prepare("SELECT COUNT(*) AS n FROM notifications").get<{ n: number }>();
+  const jobs = await db.prepare("SELECT id, type, status, attempts, last_error, created_at FROM jobs ORDER BY created_at DESC LIMIT 20").all<{
+    id: string; type: string; status: string; attempts: number; last_error: string | null; created_at: number;
+  }>();
+  const usersList = await db
+    .prepare("SELECT id, email, name, role, status, mfa_enabled, created_at FROM users ORDER BY created_at DESC LIMIT 20")
+    .all<{ id: string; email: string; name: string; role: string; status: string; mfa_enabled: number; created_at: number }>();
 
   const compliance = [
     { item: "Conditions générales, confidentialité et remboursements publiés", status: "documentation publiée — à valider juridiquement" },
@@ -64,6 +70,8 @@ export async function getAdminOverview() {
     kycCases: kycCases.map((k) => ({ ...k, submittedAt: new Date(k.submitted_at).toISOString() })),
     supportTickets: supportTickets.map((t) => ({ ...t, createdAt: new Date(t.created_at).toISOString() })),
     notificationsCount: Number(notifRow?.n ?? 0),
+    jobs: jobs.map((j) => ({ ...j, createdAt: new Date(j.created_at).toISOString() })),
+    usersList: usersList.map((u) => ({ ...u, mfaEnabled: u.mfa_enabled === 1, createdAt: new Date(u.created_at).toISOString() })),
     compliance,
   };
 }

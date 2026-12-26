@@ -6,6 +6,8 @@
 
 Identité de marque appliquée : **bleu nuit `#142438`**, **or champagne `#D9C18E`**, **blanc ivoire `#F5F2EA`**, **gris ardoise `#657487`**. Le fichier historique `plans.md` (palette d’origine) est conservé tel quel.
 
+Documentation : [`docs/API.md`](docs/API.md) · [`docs/DESIGN.md`](docs/DESIGN.md) · [`openapi.json`](openapi.json).
+
 ---
 
 ## Démarrage rapide
@@ -25,7 +27,8 @@ pnpm dev
 | `pnpm build` / `pnpm start` | Build et serveur de production |
 | `pnpm typecheck` | `tsc --noEmit` |
 | `pnpm lint` | ESLint |
-| `pnpm test` | Tests automatisés Vitest (ledger, TOTP, sécurité, dialecte PostgreSQL) |
+| `pnpm test` | Tests automatisés Vitest (ledger, TOTP, sécurité, webhooks, jobs, dialecte PostgreSQL) |
+| `pnpm test:e2e` | Parcours de bout en bout HTTP sur le build de production |
 | `pnpm db:migrate` | Applique `db/migrations/001_init.sql` sur `DATABASE_URL` |
 | `pnpm db:verify` | Contrôle de réconciliation du ledger sur le moteur configuré |
 | `PAYSTONE_ADMIN_EMAIL=… node scripts/bootstrap-admin.mjs` | Promouvoir un compte existant en administrateur (SQLite) |
@@ -167,7 +170,9 @@ Voir `.env.example` pour la liste complète et commentée : `STRIPE_SECRET_KEY`,
 
 - Documentation détaillée : [`docs/API.md`](docs/API.md) — enveloppes, codes de statut, authentification, MFA, idempotence, ledger et liste exhaustive des routes.
 - Spécification OpenAPI 3.1 : [`openapi.json`](openapi.json).
-- Intégration continue : `.github/workflows/ci.yml` exécute sur chaque push/PR `typecheck`, `lint`, `test`, `build`, `db:verify`, **et un job PostgreSQL 16 réel** (`db:migrate` + tests d'intégration du ledger + `db:verify` sous `SERIALIZABLE`).
+- Fiabilité production : webhooks Stripe signés (`STRIPE_WEBHOOK_SECRET`, HMAC `t=...,v1=...`, anti-rejeu), synchronisation paginée Stripe, file de tâches persistée avec retry à backoff, logs JSON corrélés par `X-Request-Id`, MFA admin obligatoire (`PAYSTONE_REQUIRE_ADMIN_MFA=1`), règle des quatre yeux (`PAYSTONE_ADMIN_DUAL_CONTROL=1`), clé maîtresse obligatoire en production (KMS), gestion utilisateurs et décisions KYC administrées.
+- Design system : `docs/DESIGN.md`, carte interactive recto/verso avec reflet champagne, états vides illustrés, skeletons, soldes animés (respectant `prefers-reduced-motion`), image OpenGraph dynamique et `apple-icon.png`, logo transparent sans fond.
+- Intégration continue : `.github/workflows/ci.yml` exécute sur chaque push/PR `typecheck`, `lint`, `test`, `build`, `test:e2e`, `db:verify`, **et un job PostgreSQL 16 réel** (`db:migrate` + tests d'intégration du ledger + `db:verify` sous `SERIALIZABLE`).
 
 ## Tests
 
