@@ -7,9 +7,9 @@
     "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
   --font-mono: ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, "Liberation Mono",
     "Courier New", monospace;
-  --flame: #fe5101;
-  --flame-light: #ff7a3d;
-  --flame-dark: #c93d00;
+  --gold: #D9C18E;
+  --gold-light: #e7d6b3;
+  --gold-dark: #b8995d;
   color-scheme: dark;
 }
 
@@ -19,8 +19,8 @@ html {
 }
 
 body {
-  background-color: #000000;
-  color: #ffffff;
+  background-color: #142438;
+  color: #F5F2EA;
   font-family: var(--font-sans);
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -28,8 +28,8 @@ body {
 }
 
 ::selection {
-  background: var(--flame);
-  color: #000000;
+  background: var(--gold);
+  color: #142438;
 }
 
 @layer base {
@@ -43,10 +43,10 @@ body {
   input:-webkit-autofill:hover,
   input:-webkit-autofill:focus,
   select:-webkit-autofill {
-    -webkit-text-fill-color: #ffffff;
-    caret-color: #ffffff;
+    -webkit-text-fill-color: #F5F2EA;
+    caret-color: #F5F2EA;
     transition: background-color 9999s ease-in-out 0s;
-    box-shadow: 0 0 0 1000px #0c0c0c inset;
+    box-shadow: 0 0 0 1000px #0d1927 inset;
   }
 
   /* Masque la flèche native des selects (on utilise la nôtre) */
@@ -71,13 +71,13 @@ body {
   }
 
   .bg-grid {
-    background-image: linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+    background-image: linear-gradient(to right, rgba(245, 242, 234, 0.045) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(245, 242, 234, 0.045) 1px, transparent 1px);
     background-size: 56px 56px;
   }
 
   .bg-dots {
-    background-image: radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px);
+    background-image: radial-gradient(rgba(245, 242, 234, 0.14) 1px, transparent 1px);
     background-size: 20px 20px;
   }
 
@@ -102,8 +102,8 @@ body {
     -webkit-backdrop-filter: blur(18px);
   }
 
-  .text-gradient-flame {
-    background: linear-gradient(100deg, #ff9257 0%, #fe5101 45%, #ff9a63 100%);
+  .text-gradient-gold {
+    background: linear-gradient(100deg, #e7d6b3 0%, #D9C18E 45%, #f2e9d5 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -133,28 +133,28 @@ body {
   height: 10px;
 }
 ::-webkit-scrollbar-track {
-  background: #000000;
+  background: #142438;
 }
 ::-webkit-scrollbar-thumb {
-  background: #232323;
+  background: #243c57;
   border-radius: 999px;
-  border: 2px solid #000000;
+  border: 2px solid #142438;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #fe5101;
+  background: #D9C18E;
 }
 
 /* Toasts (sonner) — palette de marque */
 [data-sonner-toaster] {
-  --normal-bg: #0c0c0c;
-  --normal-border: rgba(255, 255, 255, 0.14);
-  --normal-text: #ffffff;
-  --success-bg: #0c0c0c;
-  --success-border: rgba(254, 81, 1, 0.55);
-  --success-text: #ffffff;
-  --error-bg: #0c0c0c;
-  --error-border: rgba(255, 255, 255, 0.45);
-  --error-text: #ffffff;
+  --normal-bg: #0d1927;
+  --normal-border: rgba(245, 242, 234, 0.14);
+  --normal-text: #F5F2EA;
+  --success-bg: #0d1927;
+  --success-border: rgba(217, 193, 142, 0.55);
+  --success-text: #F5F2EA;
+  --error-bg: #0d1927;
+  --error-border: rgba(245, 242, 234, 0.45);
+  --error-text: #F5F2EA;
   --border-radius: 16px;
 }
 
@@ -163,15 +163,15 @@ body {
 }
 
 [data-sonner-toaster] [data-sonner-toast][data-type="success"] [data-icon] {
-  color: #fe5101;
+  color: #D9C18E;
 }
 
 [data-sonner-toaster] [data-sonner-toast][data-type="error"] [data-icon] {
-  color: #ffffff;
+  color: #F5F2EA;
 }
 
 [data-sonner-toaster] [data-sonner-toast][data-type="info"] [data-icon] {
-  color: #ffffff;
+  color: #F5F2EA;
 }
 
 /* Accessibilité : mouvement réduit */

@@ -3,7 +3,7 @@ import { AlertCircle, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export const inputClass =
-  "h-11 w-full rounded-xl border border-white/10 bg-white/[0.04] px-3.5 text-sm text-white placeholder:text-white/30 outline-none transition-colors focus:border-flame/70 focus:bg-white/[0.06] focus:ring-2 focus:ring-flame/20 disabled:cursor-not-allowed disabled:opacity-50";
+  "h-11 w-full rounded-xl border border-ivory/10 bg-ivory/[0.04] px-3.5 text-sm text-ivory placeholder:text-ivory/30 outline-none transition-colors focus:border-gold/70 focus:bg-ivory/[0.06] focus:ring-2 focus:ring-gold/20 disabled:cursor-not-allowed disabled:opacity-50";
 
 export function Label({
   children,
@@ -19,10 +19,10 @@ export function Label({
   return (
     <label
       htmlFor={htmlFor}
-      className={cn("mb-1.5 flex items-center justify-between gap-2 text-[13px] font-medium text-white/75", className)}
+      className={cn("mb-1.5 flex items-center justify-between gap-2 text-[13px] font-medium text-ivory/75", className)}
     >
       <span>{children}</span>
-      {optional ? <span className="text-[11px] font-normal text-white/35">Optionnel</span> : null}
+      {optional ? <span className="text-[11px] font-normal text-ivory/35">Optionnel</span> : null}
     </label>
   );
 }
@@ -47,7 +47,7 @@ export function Select({ className, wrapperClassName, children, ...props }: Sele
         {children}
       </select>
       <ChevronDown
-        className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40"
+        className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ivory/40"
         aria-hidden="true"
       />
     </div>
@@ -57,7 +57,7 @@ export function Select({ className, wrapperClassName, children, ...props }: Sele
 export function FieldError({ children }: { children?: ReactNode }) {
   if (!children) return null;
   return (
-    <p className="mt-1.5 flex items-start gap-1.5 text-xs leading-snug text-flame-400">
+    <p className="mt-1.5 flex items-start gap-1.5 text-xs leading-snug text-gold-400">
       <AlertCircle className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
       <span>{children}</span>
     </p>
@@ -69,9 +69,9 @@ export function FormAlert({ children }: { children?: ReactNode }) {
   return (
     <div
       role="alert"
-      className="flex items-start gap-2.5 rounded-xl border border-flame/30 bg-flame/[0.08] px-4 py-3 text-sm leading-snug text-flame-100"
+      className="flex items-start gap-2.5 rounded-xl border border-gold/30 bg-gold/[0.08] px-4 py-3 text-sm leading-snug text-gold-100"
     >
-      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-flame" aria-hidden="true" />
+      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-gold" aria-hidden="true" />
       <div>{children}</div>
     </div>
   );

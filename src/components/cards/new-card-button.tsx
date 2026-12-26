@@ -173,24 +173,24 @@ export function NewCardButton({
                     aria-checked={selected}
                     onClick={() => setForm((current) => ({ ...current, kind }))}
                     className={cn(
-                      "rounded-2xl border p-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-flame/60",
+                      "rounded-2xl border p-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60",
                       selected
-                        ? "border-flame/60 bg-flame/[0.08] ring-1 ring-flame/30"
-                        : "border-white/10 bg-white/[0.03] hover:border-white/20 hover:bg-white/[0.05]",
+                        ? "border-gold/60 bg-gold/[0.08] ring-1 ring-gold/30"
+                        : "border-ivory/10 bg-ivory/[0.03] hover:border-ivory/20 hover:bg-ivory/[0.05]",
                     )}
                   >
                     <span
                       className={cn(
                         "flex h-9 w-9 items-center justify-center rounded-xl border",
                         selected
-                          ? "border-flame/40 bg-flame/15 text-flame"
-                          : "border-white/10 bg-white/[0.04] text-white/55",
+                          ? "border-gold/40 bg-gold/15 text-gold"
+                          : "border-ivory/10 bg-ivory/[0.04] text-ivory/55",
                       )}
                     >
                       <Icon className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                     </span>
-                    <span className="mt-3 block text-sm font-medium text-white">{meta.title}</span>
-                    <span className="mt-1 block text-xs leading-relaxed text-white/45">
+                    <span className="mt-3 block text-sm font-medium text-ivory">{meta.title}</span>
+                    <span className="mt-1 block text-xs leading-relaxed text-ivory/45">
                       {kind === "reusable"
                         ? "Abonnements et marchands de confiance."
                         : "S’annule après le 1er paiement accepté."}
@@ -241,7 +241,7 @@ export function NewCardButton({
               <FieldError>{errors.limitMonthly}</FieldError>
             </div>
           </div>
-          <p className="text-xs leading-relaxed text-white/35">
+          <p className="text-xs leading-relaxed text-ivory/35">
             Laissez vide pour ne définir aucun plafond personnalisé. En mode Stripe, les limites par défaut
             de votre programme s’appliquent alors. Vous pourrez modifier ces montants à tout moment.
           </p>

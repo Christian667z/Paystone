@@ -58,12 +58,12 @@ function ProfileItem({
 }) {
   return (
     <div className="flex items-start gap-3">
-      <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.07] bg-white/[0.035] text-white/45">
+      <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-ivory/[0.07] bg-ivory/[0.035] text-ivory/45">
         <Icon className="h-4 w-4" strokeWidth={1.9} aria-hidden="true" />
       </span>
       <div className="min-w-0">
-        <dt className="text-[11px] font-medium uppercase tracking-[0.14em] text-white/35">{label}</dt>
-        <dd className="mt-0.5 text-sm leading-relaxed text-white/85">{children}</dd>
+        <dt className="text-[11px] font-medium uppercase tracking-[0.14em] text-ivory/35">{label}</dt>
+        <dd className="mt-0.5 text-sm leading-relaxed text-ivory/85">{children}</dd>
       </div>
     </div>
   );
@@ -79,46 +79,46 @@ export default async function ProfilePage() {
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-flame">Compte</p>
-        <h1 className="mt-2.5 text-3xl font-semibold tracking-[-0.03em] text-white">Profil émetteur</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/45">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gold">Compte</p>
+        <h1 className="mt-2.5 text-3xl font-semibold tracking-[-0.03em] text-ivory">Profil émetteur</h1>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ivory/45">
           Le cardholder — le titulaire — est l’entité pour laquelle Stripe Issuing émet des cartes.
           Renseignez-le une seule fois pour pouvoir émettre vos cartes virtuelles.
         </p>
       </div>
 
       {warning ? (
-        <div className="flex items-start gap-2.5 rounded-2xl border border-flame/25 bg-flame/[0.06] px-4 py-3 text-sm leading-snug text-flame-100">
-          <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-flame" aria-hidden="true" />
+        <div className="flex items-start gap-2.5 rounded-2xl border border-gold/25 bg-gold/[0.06] px-4 py-3 text-sm leading-snug text-gold-100">
+          <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-gold" aria-hidden="true" />
           <span>{warning}</span>
         </div>
       ) : null}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
         {/* Formulaire ou récapitulatif */}
-        <section className="rounded-3xl border border-white/[0.08] bg-white/[0.025] p-5 sm:p-7">
+        <section className="rounded-3xl border border-ivory/[0.08] bg-ivory/[0.025] p-5 sm:p-7">
           {!cardholder ? (
             <CardholderForm userEmail={user.email} currency={currency} mode={mode} />
           ) : (
             <div className="space-y-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h2 className="text-lg font-semibold tracking-tight text-white">Profil émetteur</h2>
-                  <p className="mt-1 text-sm text-white/45">
+                  <h2 className="text-lg font-semibold tracking-tight text-ivory">Profil émetteur</h2>
+                  <p className="mt-1 text-sm text-ivory/45">
                     Créé le {formatDate(cardholder.createdAt)} · Identifiant{" "}
-                    <span className="font-mono text-xs text-white/55">{cardholder.id}</span>
+                    <span className="font-mono text-xs text-ivory/55">{cardholder.id}</span>
                   </p>
                 </div>
                 <CardholderStatusBadge status={cardholder.status} />
               </div>
 
               {cardholder.requirements.pastDue.length > 0 ? (
-                <div className="rounded-2xl border border-flame/25 bg-flame/[0.07] p-4">
-                  <div className="flex items-start gap-2.5 text-sm leading-snug text-flame-100">
-                    <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-flame" aria-hidden="true" />
+                <div className="rounded-2xl border border-gold/25 bg-gold/[0.07] p-4">
+                  <div className="flex items-start gap-2.5 text-sm leading-snug text-gold-100">
+                    <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-gold" aria-hidden="true" />
                     <div>
                       <p className="font-medium">Informations complémentaires demandées par Stripe</p>
-                      <p className="mt-1 text-[13px] leading-relaxed text-flame-100/80">
+                      <p className="mt-1 text-[13px] leading-relaxed text-gold-100/80">
                         Votre profil émetteur doit être complété avant de pouvoir émettre de nouvelles cartes.
                         Utilisez le dashboard Stripe pour fournir les justificatifs demandés, puis rechargez
                         cette page.
@@ -127,7 +127,7 @@ export default async function ProfilePage() {
                         {cardholder.requirements.pastDue.map((requirement) => (
                           <li
                             key={requirement}
-                            className="rounded-md border border-flame/25 bg-black/30 px-2 py-1 font-mono text-[11px] text-flame-100"
+                            className="rounded-md border border-gold/25 bg-night-deep/30 px-2 py-1 font-mono text-[11px] text-gold-100"
                           >
                             {requirement}
                           </li>
@@ -139,7 +139,7 @@ export default async function ProfilePage() {
               ) : null}
 
               {cardholder.requirements.disabledReason ? (
-                <div className="rounded-2xl border border-flame/25 bg-flame/[0.07] px-4 py-3 text-sm leading-relaxed text-flame-100">
+                <div className="rounded-2xl border border-gold/25 bg-gold/[0.07] px-4 py-3 text-sm leading-relaxed text-gold-100">
                   Émission restreinte par Stripe :{" "}
                   <span className="font-mono text-xs">{cardholder.requirements.disabledReason}</span>
                 </div>
@@ -176,8 +176,8 @@ export default async function ProfilePage() {
                 </div>
               </dl>
 
-              <div className="flex flex-col gap-4 rounded-2xl border border-white/[0.07] bg-black/25 p-4 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-[13px] leading-relaxed text-white/45">
+              <div className="flex flex-col gap-4 rounded-2xl border border-ivory/[0.07] bg-night-deep/25 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-[13px] leading-relaxed text-ivory/45">
                   {cardholder.status === "active"
                     ? "Votre profil émetteur est actif : vous pouvez émettre autant de cartes virtuelles que nécessaire."
                     : "Votre profil émetteur doit être actif pour émettre une carte. Rechargez la page après vérification par Stripe."}
@@ -193,7 +193,7 @@ export default async function ProfilePage() {
                 ) : null}
               </div>
 
-              <p className="text-xs leading-relaxed text-white/35">
+              <p className="text-xs leading-relaxed text-ivory/35">
                 {mode === "demo"
                   ? "Profil simulé stocké localement. Aucune vérification d’identité réelle n’est effectuée en mode démo."
                   : "Les informations du cardholder ne sont pas modifiables depuis Paystone. En cas de changement (adresse, téléphone…), mettez-les à jour depuis votre dashboard Stripe."}
@@ -204,67 +204,67 @@ export default async function ProfilePage() {
 
         {/* Colonne latérale */}
         <div className="space-y-5">
-          <section className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-5 sm:p-6">
-            <h2 className="text-[15px] font-semibold tracking-tight text-white">Mon compte</h2>
+          <section className="rounded-2xl border border-ivory/[0.08] bg-ivory/[0.025] p-5 sm:p-6">
+            <h2 className="text-[15px] font-semibold tracking-tight text-ivory">Mon compte</h2>
             <div className="mt-4 flex items-center gap-3.5">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-flame text-sm font-bold text-black">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gold text-sm font-bold text-night-deep">
                 {initials(user.name)}
               </span>
               <div className="min-w-0">
-                <p className="truncate text-sm font-medium text-white">{user.name}</p>
-                <p className="truncate text-xs text-white/40">{user.email}</p>
+                <p className="truncate text-sm font-medium text-ivory">{user.name}</p>
+                <p className="truncate text-xs text-ivory/40">{user.email}</p>
               </div>
             </div>
-            <dl className="mt-5 space-y-3 border-t border-white/[0.07] pt-4 text-sm">
+            <dl className="mt-5 space-y-3 border-t border-ivory/[0.07] pt-4 text-sm">
               <div className="flex items-center justify-between gap-3">
-                <dt className="text-white/40">Membre depuis</dt>
-                <dd className="text-white/75">{formatDate(user.createdAt)}</dd>
+                <dt className="text-ivory/40">Membre depuis</dt>
+                <dd className="text-ivory/75">{formatDate(user.createdAt)}</dd>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <dt className="text-white/40">Devise des cartes</dt>
-                <dd className="font-mono text-white/75">{currency.toUpperCase()}</dd>
+                <dt className="text-ivory/40">Devise des cartes</dt>
+                <dd className="font-mono text-ivory/75">{currency.toUpperCase()}</dd>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <dt className="text-white/40">Profil émetteur</dt>
+                <dt className="text-ivory/40">Profil émetteur</dt>
                 <dd>
                   {cardholder ? (
                     <CardholderStatusBadge status={cardholder.status} />
                   ) : (
-                    <span className="text-xs text-white/45">Non créé</span>
+                    <span className="text-xs text-ivory/45">Non créé</span>
                   )}
                 </dd>
               </div>
             </dl>
           </section>
 
-          <section className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-5 sm:p-6">
+          <section className="rounded-2xl border border-ivory/[0.08] bg-ivory/[0.025] p-5 sm:p-6">
             <div className="flex items-center gap-2.5">
               <span
                 className={
                   mode === "stripe_live"
-                    ? "h-2 w-2 rounded-full bg-flame animate-pulse-soft"
+                    ? "h-2 w-2 rounded-full bg-gold animate-pulse-soft"
                     : mode === "stripe_test"
-                      ? "h-2 w-2 rounded-full bg-white"
-                      : "h-2 w-2 rounded-full bg-white/40"
+                      ? "h-2 w-2 rounded-full bg-ivory"
+                      : "h-2 w-2 rounded-full bg-ivory/40"
                 }
                 aria-hidden="true"
               />
-              <h2 className="text-[15px] font-semibold tracking-tight text-white">{modeLabel(mode)}</h2>
+              <h2 className="text-[15px] font-semibold tracking-tight text-ivory">{modeLabel(mode)}</h2>
             </div>
-            <p className="mt-2 text-[13px] leading-relaxed text-white/45">{modeDescription(mode)}</p>
-            <ul className="mt-4 space-y-2.5 border-t border-white/[0.07] pt-4">
+            <p className="mt-2 text-[13px] leading-relaxed text-ivory/45">{modeDescription(mode)}</p>
+            <ul className="mt-4 space-y-2.5 border-t border-ivory/[0.07] pt-4">
               {MODE_POINTS[mode].map((point) => (
-                <li key={point} className="flex items-start gap-2.5 text-[13px] leading-snug text-white/60">
-                  <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-flame" strokeWidth={2.5} aria-hidden="true" />
+                <li key={point} className="flex items-start gap-2.5 text-[13px] leading-snug text-ivory/60">
+                  <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold" strokeWidth={2.5} aria-hidden="true" />
                   {point}
                 </li>
               ))}
             </ul>
-            <div className="mt-4 flex items-start gap-2.5 border-t border-white/[0.07] pt-4 text-xs leading-relaxed text-white/35">
+            <div className="mt-4 flex items-start gap-2.5 border-t border-ivory/[0.07] pt-4 text-xs leading-relaxed text-ivory/35">
               <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>
-                Le mode est déterminé par la variable d’environnement <code className="font-mono text-white/50">STRIPE_SECRET_KEY</code>.
-                Redémarrez le serveur après modification du fichier <code className="font-mono text-white/50">.env.local</code>.
+                Le mode est déterminé par la variable d’environnement <code className="font-mono text-ivory/50">STRIPE_SECRET_KEY</code>.
+                Redémarrez le serveur après modification du fichier <code className="font-mono text-ivory/50">.env.local</code>.
               </span>
             </div>
           </section>

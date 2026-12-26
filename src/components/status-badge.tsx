@@ -3,10 +3,10 @@ import type { CardKind, CardStatus, CardholderDTO } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const TONES = {
-  active: "border-flame/30 bg-flame/10 text-flame-200",
-  neutral: "border-white/15 bg-white/[0.06] text-white/80",
-  muted: "border-white/10 bg-white/[0.03] text-white/45",
-  outline: "border-white/15 text-white/65",
+  active: "border-gold/30 bg-gold/10 text-gold-200",
+  neutral: "border-ivory/15 bg-ivory/[0.06] text-ivory/80",
+  muted: "border-ivory/10 bg-ivory/[0.03] text-ivory/45",
+  outline: "border-ivory/15 text-ivory/65",
 } as const;
 
 export function Badge({
@@ -63,7 +63,7 @@ export function CardStatusBadge({
   }
   return (
     <Badge tone="active">
-      <span className="h-1.5 w-1.5 rounded-full bg-flame" aria-hidden="true" />
+      <span className="h-1.5 w-1.5 rounded-full bg-gold" aria-hidden="true" />
       Active
     </Badge>
   );
@@ -74,7 +74,7 @@ export function CardholderStatusBadge({ status }: { status: CardholderDTO["statu
     case "active":
       return (
         <Badge tone="active">
-          <span className="h-1.5 w-1.5 rounded-full bg-flame" aria-hidden="true" />
+          <span className="h-1.5 w-1.5 rounded-full bg-gold" aria-hidden="true" />
           Actif
         </Badge>
       );

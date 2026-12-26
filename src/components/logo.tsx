@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 export function PaystoneMark({ className }: { className?: string }) {
   return (
     <Image
-      src="/logo-paystone-mark.png"
+      src="/logo-paystone-gold.png"
       alt=""
       width={935}
       height={770}
@@ -43,12 +43,12 @@ export function PaystoneLogo({
   return (
     <Link
       href={href}
-      className={cn("inline-flex items-center gap-2 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-flame/60", className)}
+      className={cn("inline-flex items-center gap-2 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-gold/60", className)}
       aria-label="Paystone — accueil"
     >
       <PaystoneMark className={cn("h-8 w-auto", markClassName)} />
-      <span className={cn("text-[19px] font-semibold tracking-[-0.03em] text-white", wordmarkClassName)}>
-        Paystone<span className="text-flame">.</span>
+      <span className={cn("text-[19px] font-semibold tracking-[-0.03em] text-ivory", wordmarkClassName)}>
+        Paystone<span className="text-gold">.</span>
       </span>
     </Link>
   );

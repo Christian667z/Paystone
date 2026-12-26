@@ -82,17 +82,17 @@ export function FxConverter() {
         </div>
         <Button type="submit" disabled={busy}>Obtenir un devis</Button>
       </form>
-      {error ? <p className="rounded-xl border border-flame/25 bg-flame/[0.06] px-3 py-2 text-xs text-flame-200">{error}</p> : null}
+      {error ? <p className="rounded-xl border border-gold/25 bg-gold/[0.06] px-3 py-2 text-xs text-gold-200">{error}</p> : null}
       {quote ? (
-        <div className="rounded-2xl border border-flame/25 bg-flame/[0.06] p-4">
-          <p className="text-xs uppercase tracking-wider text-flame-300">Devis figé · valable jusqu&apos;à {new Date(quote.expiresAt).toLocaleTimeString("fr-FR")}</p>
-          <p className="mt-2 text-2xl font-semibold text-white">
+        <div className="rounded-2xl border border-gold/25 bg-gold/[0.06] p-4">
+          <p className="text-xs uppercase tracking-wider text-gold-300">Devis figé · valable jusqu&apos;à {new Date(quote.expiresAt).toLocaleTimeString("fr-FR")}</p>
+          <p className="mt-2 text-2xl font-semibold text-ivory">
             {formatMoney(quote.amountOutMinor, "USD")}
           </p>
-          <p className="mt-1 text-xs text-white/55">
+          <p className="mt-1 text-xs text-ivory/55">
             pour {formatMoney(quote.amountInMinor, "HTG")} · frais {formatMoney(quote.feeMinor, "HTG")} · marge {quote.marginBps} bps
           </p>
-          <p className="mt-1 text-[11px] text-white/40">Source du taux : {quote.source}</p>
+          <p className="mt-1 text-[11px] text-ivory/40">Source du taux : {quote.source}</p>
           <Button type="button" className="mt-4" onClick={confirmConversion} disabled={busy}>
             Confirmer la conversion
           </Button>

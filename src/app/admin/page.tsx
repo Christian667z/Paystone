@@ -18,12 +18,12 @@ export default async function AdminPage() {
     return (
       <div className="mx-auto flex min-h-screen max-w-xl flex-col items-center justify-center gap-5 px-6 text-center">
         <PaystoneLogo />
-        <ShieldCheck className="h-10 w-10 text-flame" />
-        <h1 className="text-2xl font-semibold text-white">Accès réservé</h1>
-        <p className="text-sm text-white/50">
+        <ShieldCheck className="h-10 w-10 text-gold" />
+        <h1 className="text-2xl font-semibold text-ivory">Accès réservé</h1>
+        <p className="text-sm text-ivory/50">
           Cet espace est réservé aux administrateurs. Tout accès est journalisé.
         </p>
-        <Link href="/dashboard" className="text-sm font-medium text-flame-300 underline">
+        <Link href="/dashboard" className="text-sm font-medium text-gold-300 underline">
           Retour au tableau de bord
         </Link>
       </div>
@@ -33,13 +33,13 @@ export default async function AdminPage() {
   const data = getAdminOverview();
 
   return (
-    <div className="min-h-screen bg-black text-white">
-      <header className="border-b border-white/[0.07] bg-[#050505]">
+    <div className="min-h-screen bg-night-deep text-ivory">
+      <header className="border-b border-ivory/[0.07] bg-[#0d1927]">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-6">
           <PaystoneLogo href="/dashboard" />
           <div className="flex items-center gap-3">
             <Badge tone="active">Administration</Badge>
-            <Link href="/dashboard" className="text-sm text-white/55 hover:text-white">
+            <Link href="/dashboard" className="text-sm text-ivory/55 hover:text-ivory">
               Espace utilisateur
             </Link>
           </div>
@@ -48,15 +48,15 @@ export default async function AdminPage() {
 
       <main className="mx-auto max-w-7xl space-y-8 px-6 py-10">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-flame">Contrôle financier</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gold">Contrôle financier</p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight">Administration PAYSTONE</h1>
-          <p className="mt-2 text-sm text-white/45">
+          <p className="mt-2 text-sm text-ivory/45">
             Ledger immuable, taux de change, tarifs, dépôts et journal d&apos;audit.
           </p>
         </div>
 
         {/* Réconciliation */}
-        <section className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-6">
+        <section className="rounded-2xl border border-ivory/[0.08] bg-ivory/[0.025] p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-base font-semibold">Réconciliation comptable</h2>
             {data.reconciliation.ok ? (
@@ -65,40 +65,40 @@ export default async function AdminPage() {
               <Badge tone="muted"><CircleAlert className="h-3 w-3" /> Écarts détectés</Badge>
             )}
           </div>
-          <p className="mt-2 text-sm text-white/50">
+          <p className="mt-2 text-sm text-ivory/50">
             {data.reconciliation.checkedTransactions} transactions vérifiées · {data.reconciliation.checkedWallets} comptes vérifiés
           </p>
           {data.reconciliation.mismatches.length > 0 ? (
-            <ul className="mt-4 space-y-1 text-xs text-flame-300">
+            <ul className="mt-4 space-y-1 text-xs text-gold-300">
               {data.reconciliation.mismatches.map((m) => <li key={m}>• {m}</li>)}
             </ul>
           ) : null}
         </section>
 
         <div className="grid gap-6 lg:grid-cols-2">
-          <section className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-6">
+          <section className="rounded-2xl border border-ivory/[0.08] bg-ivory/[0.025] p-6">
             <h2 className="text-base font-semibold">Taux de change HTG → USD</h2>
-            <p className="mt-1 text-xs text-white/45">
+            <p className="mt-1 text-xs text-ivory/45">
               Actuel : {data.activeFxRate ? `${data.activeFxRate.rateMicro} micro · ${data.activeFxRate.source}` : "aucun taux configuré"}
             </p>
             <div className="mt-5"><FxRateForm currentRateMicro={data.activeFxRate?.rateMicro ?? null} /></div>
           </section>
 
-          <section className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-6">
+          <section className="rounded-2xl border border-ivory/[0.08] bg-ivory/[0.025] p-6">
             <h2 className="text-base font-semibold">Tarifs</h2>
-            <p className="mt-1 text-xs text-white/45">Aucun prix n&apos;est fixé par défaut.</p>
+            <p className="mt-1 text-xs text-ivory/45">Aucun prix n&apos;est fixé par défaut.</p>
             <div className="mt-5"><FeeForm /></div>
           </section>
         </div>
 
-        <section className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-6">
+        <section className="rounded-2xl border border-ivory/[0.08] bg-ivory/[0.025] p-6">
           <h2 className="text-base font-semibold">Comptes système</h2>
           <div className="mt-4 overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="text-xs uppercase tracking-wider text-white/40">
+              <thead className="text-xs uppercase tracking-wider text-ivory/40">
                 <tr><th className="pb-3">Code</th><th className="pb-3">Devise</th><th className="pb-3 text-right">Solde (unités minimales)</th></tr>
               </thead>
-              <tbody className="divide-y divide-white/[0.06] text-white/75">
+              <tbody className="divide-y divide-ivory/[0.06] text-ivory/75">
                 {data.wallets.map((w) => (
                   <tr key={w.code}>
                     <td className="py-2.5 font-mono text-xs">{w.code}</td>
@@ -111,18 +111,65 @@ export default async function AdminPage() {
           </div>
         </section>
 
-        <section className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-6">
+        <div className="grid gap-6 lg:grid-cols-2">
+          <section className="rounded-2xl border border-ivory/[0.08] bg-ivory/[0.025] p-6">
+            <h2 className="text-base font-semibold">Dossiers KYC ({data.kycCases.length})</h2>
+            <p className="mt-1 text-xs text-ivory/45">Données chiffrées au repos ; aucune vérification automatisée.</p>
+            {data.kycCases.length === 0 ? (
+              <p className="mt-3 text-xs text-ivory/45">Aucun dossier soumis.</p>
+            ) : (
+              <ul className="mt-4 divide-y divide-ivory/[0.06] text-xs">
+                {data.kycCases.map((k) => (
+                  <li key={k.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                    <span className="font-mono text-ivory/75">{k.id.slice(0, 8)} · {k.user_id.slice(0, 8)}</span>
+                    <span className="text-gold-300">{k.status}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="rounded-2xl border border-ivory/[0.08] bg-ivory/[0.025] p-6">
+            <h2 className="text-base font-semibold">Demandes d’assistance ({data.supportTickets.length})</h2>
+            {data.supportTickets.length === 0 ? (
+              <p className="mt-3 text-xs text-ivory/45">Aucune demande enregistrée.</p>
+            ) : (
+              <ul className="mt-4 divide-y divide-ivory/[0.06] text-xs">
+                {data.supportTickets.map((t) => (
+                  <li key={t.id} className="py-2.5">
+                    <p className="font-medium text-ivory/80">{t.subject}</p>
+                    <p className="mt-0.5 text-ivory/45">{t.email} · {t.status}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+
+        <section className="rounded-2xl border border-gold/25 bg-gold/[0.04] p-6">
+          <h2 className="text-base font-semibold">Conformité &amp; prérequis (état réel)</h2>
+          <ul className="mt-4 divide-y divide-ivory/[0.08] text-xs">
+            {data.compliance.map((c) => (
+              <li key={c.item} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                <span className="text-ivory/80">{c.item}</span>
+                <span className="text-gold-300">{c.status}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="rounded-2xl border border-ivory/[0.08] bg-ivory/[0.025] p-6">
           <h2 className="text-base font-semibold">Journal d&apos;audit (50 derniers événements)</h2>
           <div className="mt-4 overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="uppercase tracking-wider text-white/40">
+              <thead className="uppercase tracking-wider text-ivory/40">
                 <tr><th className="pb-3">Date</th><th className="pb-3">Action</th><th className="pb-3">Acteur</th><th className="pb-3">Cible</th></tr>
               </thead>
-              <tbody className="divide-y divide-white/[0.06] text-white/70">
+              <tbody className="divide-y divide-ivory/[0.06] text-ivory/70">
                 {data.audit.map((entry) => (
                   <tr key={entry.id}>
                     <td className="py-2.5 font-mono">{new Date(entry.createdAt).toLocaleString("fr-FR")}</td>
-                    <td className="py-2.5 font-medium text-white">{entry.action}</td>
+                    <td className="py-2.5 font-medium text-ivory">{entry.action}</td>
                     <td className="py-2.5 font-mono">{entry.actor_user_id?.slice(0, 8) ?? "—"}</td>
                     <td className="py-2.5 font-mono">{entry.target_id?.slice(0, 12) ?? "—"}</td>
                   </tr>

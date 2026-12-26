@@ -4,6 +4,7 @@ import { recordAudit } from "@/lib/security/audit";
 import { assertSameOrigin } from "@/lib/security/origin";
 import { checkRateLimit, clientIp } from "@/lib/security/rate-limit";
 import { verifyTotp } from "@/lib/security/totp";
+import { notify } from "@/modules/notifications/service";
 import { z } from "zod";
 
 const schema = z.object({ code: z.string().regex(/^\d{6}$/) });
@@ -19,6 +20,13 @@ export async function POST(req: Request) {
     if (!secret || !verifyTotp(secret, code)) throw new ApiError("Code de vérification invalide.", 422);
 
     setMfaSecret(user.id, null, false);
+    notify({
+      userId: user.id,
+      type: "mfa.disabled",
+      title: "Authentification à deux facteurs désactivée",
+      body: "Les opérations sensibles ne nécessitent plus de code TOTP.",
+      metadata: { event: "mfa_disabled" },
+    });
     recordAudit({
       actorUserId: user.id,
       action: "auth.mfa.disabled",

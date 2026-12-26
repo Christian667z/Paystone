@@ -20,18 +20,29 @@ function messageOf(err: unknown): string {
   return err instanceof ApiClientError ? err.message : "Une erreur est survenue.";
 }
 
+export interface LoginEventDTO {
+  id: string;
+  action: string;
+  createdAt: string;
+  userAgent: string | null;
+}
+
 export function SecuritySettings({
   mfaEnabled,
   emailVerifiedAt,
+  loginHistory,
 }: {
   mfaEnabled: boolean;
   emailVerifiedAt: string | null;
+  loginHistory: LoginEventDTO[];
 }) {
   const router = useRouter();
   const [sessions, setSessions] = useState<SessionItem[]>([]);
   const [setup, setSetup] = useState<{ secret: string; otpauthUri: string } | null>(null);
   const [code, setCode] = useState("");
   const [token, setToken] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
   const [issuedToken, setIssuedToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -142,14 +153,50 @@ export function SecuritySettings({
     }
   }
 
+  async function changePassword(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await apiRequest("/api/auth/password", {
+        method: "POST",
+        body: { currentPassword, newPassword },
+      });
+      toast.success("Mot de passe modifié", { description: "Les autres appareils ont été déconnectés." });
+      setCurrentPassword("");
+      setNewPassword("");
+      await loadSessions();
+    } catch (err) {
+      setError(messageOf(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
-      {error ? <p className="rounded-xl border border-flame/25 bg-flame/[0.06] px-4 py-3 text-sm text-flame-200">{error}</p> : null}
+      {error ? <p className="rounded-xl border border-gold/25 bg-gold/[0.06] px-4 py-3 text-sm text-gold-200">{error}</p> : null}
+
+      {/* Changement de mot de passe */}
+      <section className="rounded-2xl border border-ivory/[0.08] bg-ivory/[0.025] p-6">
+        <h2 className="text-base font-semibold text-ivory">Changement de mot de passe</h2>
+        <form onSubmit={changePassword} className="mt-4 grid gap-4 sm:grid-cols-2 sm:items-end">
+          <div>
+            <Label htmlFor="current-password">Mot de passe actuel</Label>
+            <Input id="current-password" type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} autoComplete="current-password" required />
+          </div>
+          <div>
+            <Label htmlFor="new-password">Nouveau mot de passe (8 caractères min.)</Label>
+            <Input id="new-password" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" required />
+          </div>
+          <Button type="submit" disabled={busy} className="sm:col-span-2 sm:w-fit">Mettre à jour</Button>
+        </form>
+      </section>
 
       {/* MFA */}
-      <section className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-6">
-        <h2 className="text-base font-semibold text-white">Authentification à deux facteurs (TOTP)</h2>
-        <p className="mt-1.5 text-xs leading-relaxed text-white/45">
+      <section className="rounded-2xl border border-ivory/[0.08] bg-ivory/[0.025] p-6">
+        <h2 className="text-base font-semibold text-ivory">Authentification à deux facteurs (TOTP)</h2>
+        <p className="mt-1.5 text-xs leading-relaxed text-ivory/45">
           {mfaEnabled
             ? "Un code TOTP valide est exigé pour révéler les coordonnées d'une carte, confirmer une conversion ou un dépôt."
             : "Renforcez la protection des opérations sensibles avec une application d'authentification."}
@@ -164,10 +211,10 @@ export function SecuritySettings({
           </form>
         ) : setup ? (
           <form onSubmit={enableMfa} className="mt-5 space-y-4">
-            <div className="rounded-xl border border-white/10 bg-black/40 p-4">
-              <p className="text-xs text-white/50">Secret à saisir dans votre application :</p>
-              <p className="mt-1 break-all font-mono text-sm text-flame-300">{setup.secret}</p>
-              <p className="mt-2 break-all font-mono text-[11px] text-white/35">{setup.otpauthUri}</p>
+            <div className="rounded-xl border border-ivory/10 bg-night-deep/40 p-4">
+              <p className="text-xs text-ivory/50">Secret à saisir dans votre application :</p>
+              <p className="mt-1 break-all font-mono text-sm text-gold-300">{setup.secret}</p>
+              <p className="mt-2 break-all font-mono text-[11px] text-ivory/35">{setup.otpauthUri}</p>
             </div>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
               <div className="flex-1">
@@ -185,9 +232,9 @@ export function SecuritySettings({
       </section>
 
       {/* E-mail vérifié */}
-      <section className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-6">
-        <h2 className="text-base font-semibold text-white">Vérification de l&apos;adresse e-mail</h2>
-        <p className="mt-1.5 text-xs text-white/45">
+      <section className="rounded-2xl border border-ivory/[0.08] bg-ivory/[0.025] p-6">
+        <h2 className="text-base font-semibold text-ivory">Vérification de l&apos;adresse e-mail</h2>
+        <p className="mt-1.5 text-xs text-ivory/45">
           {emailVerifiedAt
             ? `Vérifiée le ${new Date(emailVerifiedAt).toLocaleString("fr-FR")}.`
             : "Aucun fournisseur SMTP n'est intégré : la vérification est possible en environnement de test."}
@@ -197,7 +244,7 @@ export function SecuritySettings({
             <Button type="button" variant="outline" onClick={issueVerificationToken} disabled={busy}>
               Générer un jeton de vérification
             </Button>
-            {issuedToken ? <p className="break-all font-mono text-xs text-flame-300">Jeton de test : {issuedToken}</p> : null}
+            {issuedToken ? <p className="break-all font-mono text-xs text-gold-300">Jeton de test : {issuedToken}</p> : null}
             <form onSubmit={verifyEmail} className="flex flex-col gap-3 sm:flex-row sm:items-end">
               <div className="flex-1">
                 <Label htmlFor="verify-email-token">Jeton</Label>
@@ -210,21 +257,21 @@ export function SecuritySettings({
       </section>
 
       {/* Sessions */}
-      <section className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-6">
+      <section className="rounded-2xl border border-ivory/[0.08] bg-ivory/[0.025] p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-base font-semibold text-white">Appareils et sessions actives</h2>
+          <h2 className="text-base font-semibold text-ivory">Appareils et sessions actives</h2>
           <Button type="button" variant="danger" size="sm" onClick={() => revokeSession()} disabled={busy}>
             Déconnecter tous les appareils
           </Button>
         </div>
-        <ul className="mt-4 divide-y divide-white/[0.06]">
+        <ul className="mt-4 divide-y divide-ivory/[0.06]">
           {sessions.map((s) => (
             <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-xs">
               <div>
-                <p className="font-medium text-white/80">
+                <p className="font-medium text-ivory/80">
                   {s.current ? "Session actuelle" : `Session ${s.id}`}
                 </p>
-                <p className="text-white/40">
+                <p className="text-ivory/40">
                   Créée le {new Date(s.createdAt).toLocaleString("fr-FR")} · {s.userAgent?.slice(0, 90) ?? "Agent inconnu"}
                 </p>
               </div>
@@ -236,6 +283,27 @@ export function SecuritySettings({
             </li>
           ))}
         </ul>
+      </section>
+
+      {/* Historique des connexions */}
+      <section className="rounded-2xl border border-ivory/[0.08] bg-ivory/[0.025] p-6">
+        <h2 className="text-base font-semibold text-ivory">Historique des connexions</h2>
+        {loginHistory.length === 0 ? (
+          <p className="mt-3 text-xs text-ivory/45">Aucun événement enregistré.</p>
+        ) : (
+          <ul className="mt-4 divide-y divide-ivory/[0.06] text-xs">
+            {loginHistory.map((event) => (
+              <li key={event.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                <span className={event.action.includes("failed") ? "text-gold-300" : "text-ivory/75"}>
+                  {event.action.replace("auth.", "")}
+                </span>
+                <span className="text-slate-light">
+                  {new Date(event.createdAt).toLocaleString("fr-FR")} · {event.userAgent?.slice(0, 60) ?? "—"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </div>
   );

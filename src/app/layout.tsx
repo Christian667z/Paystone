@@ -24,7 +24,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#000000",
+  themeColor: "#142438",
   colorScheme: "dark",
   width: "device-width",
   initialScale: 1,
@@ -33,7 +33,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="fr">
-      <body className="min-h-screen bg-black font-sans text-white antialiased">
+      <body className="min-h-screen bg-night-deep font-sans text-ivory antialiased">
         {children}
         <Toaster
           position="bottom-right"
@@ -41,9 +41,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           closeButton
           toastOptions={{
             style: {
-              background: "#0c0c0c",
-              border: "1px solid rgba(255,255,255,0.12)",
-              color: "#ffffff",
+              background: "#0d1927",
+              border: "1px solid rgba(245, 242, 234,0.12)",
+              color: "#F5F2EA",
               borderRadius: "16px",
               fontFamily: "var(--font-sans)",
             },

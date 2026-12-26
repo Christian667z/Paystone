@@ -10,37 +10,37 @@ const config: Config = {
         mono: ["var(--font-mono)"],
       },
       colors: {
-        // Palette de marque Paystone
-        jet: "#000000",
-        soft: "#ffffff",
-        flame: {
-          DEFAULT: "#fe5101",
-          50: "#fff4ee",
-          100: "#ffe4d5",
-          200: "#ffc4a3",
-          300: "#ff9c6b",
-          400: "#ff7a3d",
-          500: "#fe5101",
-          600: "#e04600",
-          700: "#b83700",
-          800: "#8a2a00",
-          900: "#5c1c00",
+        // Nouvelle identité PAYSTONE : bleu nuit, or champagne, blanc ivoire, gris ardoise
+        night: {
+          DEFAULT: "#142438",
+          deep: "#0d1927",
+          soft: "#1b2f47",
+          light: "#243c57",
         },
-        // Neutres dérivés du noir et du blanc (élévations, bordures)
-        ink: {
-          950: "#000000",
-          900: "#050505",
-          850: "#080808",
-          800: "#0c0c0c",
-          700: "#121212",
-          600: "#1a1a1a",
-          500: "#242424",
+        gold: {
+          DEFAULT: "#D9C18E",
+          50: "#faf6ed",
+          100: "#f2e9d5",
+          200: "#e7d6b3",
+          300: "#D9C18E",
+          400: "#c9ad74",
+          500: "#b8995d",
+          600: "#9b7f49",
+          700: "#7b6338",
+          800: "#5c4929",
+          900: "#3d301b",
+        },
+        ivory: "#F5F2EA",
+        slate: {
+          DEFAULT: "#657487",
+          light: "#8b98a8",
+          dark: "#4a5768",
         },
       },
       boxShadow: {
-        flame: "0 18px 60px -18px rgba(254, 81, 1, 0.65)",
-        "flame-sm": "0 10px 30px -12px rgba(254, 81, 1, 0.55)",
-        panel: "0 30px 80px -40px rgba(0, 0, 0, 0.9)",
+        gold: "0 18px 60px -18px rgba(217, 193, 142, 0.35)",
+        "gold-sm": "0 10px 30px -12px rgba(217, 193, 142, 0.3)",
+        panel: "0 30px 80px -40px rgba(5, 12, 22, 0.9)",
       },
       keyframes: {
         floaty: {

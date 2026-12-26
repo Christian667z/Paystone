@@ -20,7 +20,7 @@ interface ApiEnvelope<T> {
 /** Appelle une route API interne et renvoie directement `data` (ou lève une ApiClientError). */
 export async function apiRequest<T>(
   url: string,
-  options: { method?: "GET" | "POST" | "PATCH" | "DELETE"; body?: unknown; headers?: Record<string, string> } = {},
+  options: { method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE"; body?: unknown; headers?: Record<string, string> } = {},
 ): Promise<T> {
   const method = options.method ?? "GET";
   const hasBody = options.body !== undefined;

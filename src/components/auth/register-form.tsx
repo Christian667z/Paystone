@@ -67,11 +67,11 @@ export function RegisterForm() {
 
   return (
     <div>
-      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-flame">Créer un compte</p>
-      <h1 className="mt-3 text-3xl font-semibold tracking-[-0.03em] text-white sm:text-4xl">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gold">Créer un compte</p>
+      <h1 className="mt-3 text-3xl font-semibold tracking-[-0.03em] text-ivory sm:text-4xl">
         Bienvenue sur Paystone.
       </h1>
-      <p className="mt-3 text-[15px] leading-relaxed text-white/50">
+      <p className="mt-3 text-[15px] leading-relaxed text-ivory/50">
         Quelques secondes suffisent pour créer votre espace et émettre votre première carte virtuelle.
       </p>
 
@@ -136,7 +136,7 @@ export function RegisterForm() {
             <button
               type="button"
               onClick={() => setShowPassword((value) => !value)}
-              className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-white/45 transition-colors hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-flame/60"
+              className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-ivory/45 transition-colors hover:bg-ivory/[0.06] hover:text-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
               aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
             >
               {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -144,7 +144,7 @@ export function RegisterForm() {
           </div>
           <FieldError>{fieldErrors.password}</FieldError>
           {!fieldErrors.password ? (
-            <p className="mt-1.5 text-xs text-white/35">Utilisez au moins 8 caractères, idéalement une phrase de passe.</p>
+            <p className="mt-1.5 text-xs text-ivory/35">Utilisez au moins 8 caractères, idéalement une phrase de passe.</p>
           ) : null}
         </div>
 
@@ -162,15 +162,15 @@ export function RegisterForm() {
           )}
         </Button>
 
-        <p className="text-center text-xs leading-relaxed text-white/35">
+        <p className="text-center text-xs leading-relaxed text-ivory/35">
           En créant un compte, vous acceptez que vos données soient utilisées pour fournir le service
           Paystone.
         </p>
       </form>
 
-      <p className="mt-7 text-center text-sm text-white/45">
+      <p className="mt-7 text-center text-sm text-ivory/45">
         Déjà inscrit ?{" "}
-        <Link href="/connexion" className="font-medium text-flame-300 transition-colors hover:text-flame-200">
+        <Link href="/connexion" className="font-medium text-gold-300 transition-colors hover:text-gold-200">
           Se connecter
         </Link>
       </p>

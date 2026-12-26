@@ -2,6 +2,7 @@ import { handleApiError, ok, readJson, requireApiUser } from "@/lib/http";
 import { simulatePayment } from "@/lib/issuing/service";
 import { recordAudit } from "@/lib/security/audit";
 import { checkRateLimit, clientIp } from "@/lib/security/rate-limit";
+import { notify } from "@/modules/notifications/service";
 import { simulateSchema } from "@/lib/validation";
 
 export async function POST(req: Request) {
@@ -18,6 +19,14 @@ export async function POST(req: Request) {
       amount: Math.round(data.amount * 100),
     });
 
+    const accepted = result.transaction.status === "captured" || result.transaction.status === "pending";
+    notify({
+      userId: user.id,
+      type: accepted ? "payment.accepted" : "payment.declined",
+      title: accepted ? "Paiement accepté" : "Paiement refusé",
+      body: `${result.transaction.merchant} · ${(result.transaction.amount / 100).toFixed(2)} ${result.transaction.currency.toUpperCase()}${result.transaction.declineReason ? ` · ${result.transaction.declineReason}` : ""}`,
+      metadata: { cardId: data.cardId, transactionId: result.transaction.id },
+    });
     recordAudit({
       actorUserId: user.id,
       action: "payment.simulated",

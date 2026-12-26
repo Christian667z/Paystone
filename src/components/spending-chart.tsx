@@ -61,18 +61,18 @@ export function SpendingChart({
     <div className="flex h-full flex-col">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-[15px] font-semibold tracking-tight text-white">Dépenses des 7 derniers jours</h2>
-          <p className="mt-1 text-xs text-white/40">
+          <h2 className="text-[15px] font-semibold tracking-tight text-ivory">Dépenses des 7 derniers jours</h2>
+          <p className="mt-1 text-xs text-ivory/40">
             {activeDays === 0
               ? "Aucune dépense enregistrée sur la période."
               : `${activeDays} jour${activeDays > 1 ? "s" : ""} avec au moins un paiement accepté.`}
           </p>
         </div>
         <div className="text-right">
-          <p className="font-mono text-xl font-semibold tracking-tight text-white tabular-nums">
+          <p className="font-mono text-xl font-semibold tracking-tight text-ivory tabular-nums">
             {formatMoney(total, currency)}
           </p>
-          <p className="mt-0.5 text-[11px] text-white/40">Total sur 7 jours</p>
+          <p className="mt-0.5 text-[11px] text-ivory/40">Total sur 7 jours</p>
         </div>
       </div>
 
@@ -87,10 +87,10 @@ export function SpendingChart({
                     className={cn(
                       "w-full max-w-[38px] rounded-t-[7px] transition-all duration-500",
                       bucket.isToday
-                        ? "bg-gradient-to-t from-flame to-[#ff8a4c] shadow-[0_0_24px_-4px_rgba(254,81,1,0.55)]"
+                        ? "bg-gradient-to-t from-gold to-[#ff8a4c] shadow-[0_0_24px_-4px_rgba(217, 193, 142,0.55)]"
                         : bucket.total > 0
-                          ? "bg-white/[0.18]"
-                          : "bg-white/[0.07]",
+                          ? "bg-ivory/[0.18]"
+                          : "bg-ivory/[0.07]",
                     )}
                     style={{ height: `${heightPx}px` }}
                   />
@@ -99,7 +99,7 @@ export function SpendingChart({
                   <span
                     className={cn(
                       "text-[11px] font-medium capitalize leading-none",
-                      bucket.isToday ? "text-white" : "text-white/40",
+                      bucket.isToday ? "text-ivory" : "text-ivory/40",
                     )}
                   >
                     {bucket.weekday}
@@ -107,7 +107,7 @@ export function SpendingChart({
                   <span
                     className={cn(
                       "font-mono text-[10px] leading-none tabular-nums",
-                      bucket.isToday ? "text-flame-300" : "text-white/30",
+                      bucket.isToday ? "text-gold-300" : "text-ivory/30",
                     )}
                   >
                     {bucket.dayNumber}

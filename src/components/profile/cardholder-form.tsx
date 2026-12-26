@@ -147,8 +147,8 @@ export function CardholderForm({
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h2 className="text-lg font-semibold tracking-tight text-white">Informations du titulaire</h2>
-          <p className="mt-1 text-sm leading-relaxed text-white/45">
+          <h2 className="text-lg font-semibold tracking-tight text-ivory">Informations du titulaire</h2>
+          <p className="mt-1 text-sm leading-relaxed text-ivory/45">
             Renseignez l’identité et l’adresse du titulaire. En mode Stripe, ces informations sont
             transmises à Stripe Issuing pour créer votre cardholder.
           </p>
@@ -161,13 +161,13 @@ export function CardholderForm({
           disabled={submitting}
           className="shrink-0"
         >
-          <Sparkles className="h-3.5 w-3.5 text-flame" aria-hidden="true" />
+          <Sparkles className="h-3.5 w-3.5 text-gold" aria-hidden="true" />
           Remplir avec un exemple
         </Button>
       </div>
 
       <fieldset className="space-y-4" disabled={submitting}>
-        <legend className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/35">
+        <legend className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-ivory/35">
           <UserRound className="h-3.5 w-3.5" aria-hidden="true" />
           Identité
         </legend>
@@ -229,15 +229,15 @@ export function CardholderForm({
         </div>
 
         <Field id="ch-email" label="E-mail de contact">
-          <Input id="ch-email" name="email" type="email" value={userEmail} readOnly className="text-white/55" />
-          <p className="mt-1.5 text-xs text-white/35">
+          <Input id="ch-email" name="email" type="email" value={userEmail} readOnly className="text-ivory/55" />
+          <p className="mt-1.5 text-xs text-ivory/35">
             L’adresse e-mail de votre compte Paystone est utilisée pour le profil émetteur.
           </p>
         </Field>
       </fieldset>
 
       <fieldset className="space-y-4" disabled={submitting}>
-        <legend className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/35">
+        <legend className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-ivory/35">
           <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
           Adresse
         </legend>
@@ -312,7 +312,7 @@ export function CardholderForm({
               onChange={(event) => update("country", event.target.value)}
             >
               {COUNTRY_OPTIONS.map((country) => (
-                <option key={country.code} value={country.code} className="bg-[#0c0c0c]">
+                <option key={country.code} value={country.code} className="bg-[#0d1927]">
                   {country.label}
                 </option>
               ))}
@@ -339,7 +339,7 @@ export function CardholderForm({
       </fieldset>
 
       <div>
-        <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.025] p-4 transition-colors hover:border-white/[0.14]">
+        <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-ivory/[0.08] bg-ivory/[0.025] p-4 transition-colors hover:border-ivory/[0.14]">
           <input
             type="checkbox"
             checked={acceptTerms}
@@ -353,9 +353,9 @@ export function CardholderForm({
               });
             }}
             disabled={submitting}
-            className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-[#fe5101]"
+            className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-[#D9C18E]"
           />
-          <span className="text-sm leading-relaxed text-white/60">
+          <span className="text-sm leading-relaxed text-ivory/60">
             Je certifie que ces informations sont exactes et j’accepte qu’elles soient transmises{" "}
             {mode === "demo"
               ? "pour créer mon profil émetteur simulé."
@@ -379,7 +379,7 @@ export function CardholderForm({
             </>
           )}
         </Button>
-        <p className="text-center text-xs leading-relaxed text-white/35">
+        <p className="text-center text-xs leading-relaxed text-ivory/35">
           Vous pourrez émettre des cartes virtuelles dès que votre profil sera actif.
           {mode === "stripe_live"
             ? " En production, Stripe peut demander des justificatifs complémentaires."

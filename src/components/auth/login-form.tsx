@@ -63,9 +63,9 @@ export function LoginForm() {
 
   return (
     <div>
-      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-flame">Espace personnel</p>
-      <h1 className="mt-3 text-3xl font-semibold tracking-[-0.03em] text-white sm:text-4xl">Connexion</h1>
-      <p className="mt-3 text-[15px] leading-relaxed text-white/50">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gold">Espace personnel</p>
+      <h1 className="mt-3 text-3xl font-semibold tracking-[-0.03em] text-ivory sm:text-4xl">Connexion</h1>
+      <p className="mt-3 text-[15px] leading-relaxed text-ivory/50">
         Connectez-vous pour gérer vos cartes virtuelles et suivre vos paiements.
       </p>
 
@@ -111,7 +111,7 @@ export function LoginForm() {
             <button
               type="button"
               onClick={() => setShowPassword((value) => !value)}
-              className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-white/45 transition-colors hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-flame/60"
+              className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-ivory/45 transition-colors hover:bg-ivory/[0.06] hover:text-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
               aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
             >
               {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -135,9 +135,9 @@ export function LoginForm() {
         </Button>
       </form>
 
-      <p className="mt-8 text-center text-sm text-white/45">
+      <p className="mt-8 text-center text-sm text-ivory/45">
         Pas encore de compte ?{" "}
-        <Link href="/inscription" className="font-medium text-flame-300 transition-colors hover:text-flame-200">
+        <Link href="/inscription" className="font-medium text-gold-300 transition-colors hover:text-gold-200">
           Créer un compte
         </Link>
       </p>

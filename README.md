@@ -4,7 +4,7 @@
 
 > **État réel et honnête.** Le MVP de cartes virtuelles fonctionne (démo locale ou Stripe Issuing en mode test). Les portefeuilles, le ledger à double entrée, la conversion HTG/USD, le MFA, le RBAC, la limitation de débit et le journal d'audit sont **opérationnels en base locale**. **Aucun fonds réel n'est traité** : MonCash, NatCash et Freda Pay sont des adaptateurs explicitement **non opérationnels** tant que leur documentation, leurs accès et leur validation contractuelle/réglementaire n'ont pas été obtenus. Ce dépôt ne constitue pas une déclaration de conformité réglementaire ni PCI-DSS.
 
-Palette de marque actuelle : noir jet `#000000`, blanc `#ffffff`, orange flamme `#fe5101` (`plans.md` conservé tel quel). Une nouvelle identité (bleu nuit / or champagne / ivoire / ardoise) est prévue mais **non appliquée** à ce stade.
+Identité de marque appliquée : **bleu nuit `#142438`**, **or champagne `#D9C18E`**, **blanc ivoire `#F5F2EA`**, **gris ardoise `#657487`**. Le fichier historique `plans.md` (palette d’origine) est conservé tel quel.
 
 ---
 
@@ -156,9 +156,18 @@ Une vérification fonctionnelle de bout en bout sur build de production couvre e
 
 ---
 
+## Espace client & pages publiques
+
+- **Portefeuille** (`/dashboard/portefeuille`) : soldes disponibles et fonds réservés HTG/USD, dépôts, recharges de cartes (non opérationnelles en attendant un émetteur compatible), conversion HTG→USD et écritures du ledger.
+- **Centre des transactions** (`/dashboard/transactions`) : recherche, filtres par statut/carte, remboursements, détail de chaque paiement et **export CSV / PDF** (`/api/transactions/export`).
+- **Notifications** (`/dashboard/notifications`) : paiements acceptés/refusés, carte gelée, conversion confirmée, solde faible, alertes de sécurité, avec préférences et marquage comme lu.
+- **Paramètres et sécurité** (`/dashboard/securite`) : changement de mot de passe, MFA TOTP, vérification d’e-mail, appareils connectés et historique des connexions.
+- **Vérification d’identité** (`/dashboard/kyc`) : dépôt de dossier chiffré `pending_review`, sans vérification automatisée ni validation réglementaire.
+- **Pages publiques de confiance** : `/tarifs` (tarification transparente lue depuis la configuration), `/cgu`, `/confidentialite`, `/remboursements`, `/fournisseurs` (émetteur et prestataires financiers), `/statut` (contrôles réels), `/assistance` (FAQ + tickets enregistrés localement).
+
 ## Limites connues
 
 - Pas de webhooks Stripe opérationnels : les cartes et autorisations Stripe sont synchronisées au chargement des pages (100 derniers enregistrements, sans pagination).
-- Pas de SMTP, pas de KYC/AML, pas de recharge de carte depuis le portefeuille (les adaptateurs de financement carte ne sont pas encore branchés à un émetteur compatible).
+- Pas de SMTP / canal de support humain, pas de KYC/AML automatisé ni de conformité réglementaire obtenue, pas de recharge de carte depuis le portefeuille (en attente d’un émetteur compatible).
+- MonCash, NatCash et Freda Pay restent non opérationnels jusqu’à obtention de leur documentation, accès et validation contractuelle.
 - Les paiements fictifs de démo (`seedDemoTransactions`) ne doivent jamais être activés en production.
-- La nouvelle palette Fintech (bleu nuit / or champagne / ivoire / ardoise) n'est pas encore appliquée.

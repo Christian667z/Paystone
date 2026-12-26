@@ -18,7 +18,7 @@ export function CardTile({ card, className }: { card: CardWithStats; className?:
     <Link
       href={`/dashboard/cartes/${card.id}`}
       className={cn(
-        "group flex flex-col rounded-3xl border border-white/[0.08] bg-white/[0.025] p-4 transition-all duration-300 hover:border-white/[0.16] hover:bg-white/[0.035] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-flame/60",
+        "group flex flex-col rounded-3xl border border-ivory/[0.08] bg-ivory/[0.025] p-4 transition-all duration-300 hover:border-ivory/[0.16] hover:bg-ivory/[0.035] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60",
         className,
       )}
     >
@@ -37,8 +37,8 @@ export function CardTile({ card, className }: { card: CardWithStats; className?:
 
       <div className="mt-4 flex items-start justify-between gap-3 px-0.5">
         <div className="min-w-0">
-          <p className="truncate text-[15px] font-medium text-white">{card.label}</p>
-          <p className="mt-0.5 text-xs text-white/40">
+          <p className="truncate text-[15px] font-medium text-ivory">{card.label}</p>
+          <p className="mt-0.5 text-xs text-ivory/40">
             {kindLabel(card.kind)} · •••• {card.last4}
           </p>
         </div>
@@ -49,32 +49,32 @@ export function CardTile({ card, className }: { card: CardWithStats; className?:
         {card.limitMonthly !== null ? (
           <>
             <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="text-white/40">Dépensé ce mois-ci</span>
-              <span className="font-mono text-white/75 tabular-nums">
+              <span className="text-ivory/40">Dépensé ce mois-ci</span>
+              <span className="font-mono text-ivory/75 tabular-nums">
                 {formatMoney(card.spentMonth, card.currency)}
-                <span className="text-white/30"> / {formatMoney(card.limitMonthly, card.currency)}</span>
+                <span className="text-ivory/30"> / {formatMoney(card.limitMonthly, card.currency)}</span>
               </span>
             </div>
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-ivory/[0.08]">
               <div
-                className="h-full rounded-full bg-flame transition-all duration-500"
+                className="h-full rounded-full bg-gold transition-all duration-500"
                 style={{ width: `${Math.max(monthlyPct ?? 0, card.spentMonth > 0 ? 4 : 0)}%` }}
               />
             </div>
           </>
         ) : (
           <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="text-white/40">Dépensé ce mois-ci</span>
-            <span className="font-mono text-white/75 tabular-nums">
+            <span className="text-ivory/40">Dépensé ce mois-ci</span>
+            <span className="font-mono text-ivory/75 tabular-nums">
               {formatMoney(card.spentMonth, card.currency)}
             </span>
           </div>
         )}
       </div>
 
-      <div className="mt-4 flex items-center justify-between gap-3 border-t border-white/[0.06] px-0.5 pt-3.5 text-xs text-white/40">
+      <div className="mt-4 flex items-center justify-between gap-3 border-t border-ivory/[0.06] px-0.5 pt-3.5 text-xs text-ivory/40">
         <span className="truncate">{pluralize(card.transactionsCount, "transaction")}</span>
-        <span className="inline-flex shrink-0 items-center gap-1 font-medium text-white/60 transition-colors group-hover:text-flame-300">
+        <span className="inline-flex shrink-0 items-center gap-1 font-medium text-ivory/60 transition-colors group-hover:text-gold-300">
           Gérer
           <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
         </span>
@@ -96,12 +96,12 @@ export function EmptyPanel({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-3xl border border-dashed border-white/[0.12] bg-white/[0.02] px-6 py-14 text-center">
-      <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/[0.08] bg-white/[0.04] text-white/60">
+    <div className="flex flex-col items-center justify-center rounded-3xl border border-dashed border-ivory/[0.12] bg-ivory/[0.02] px-6 py-14 text-center">
+      <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-ivory/[0.08] bg-ivory/[0.04] text-ivory/60">
         <Icon className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
       </span>
-      <h2 className="mt-5 text-lg font-semibold tracking-tight text-white">{title}</h2>
-      <p className="mt-2 max-w-md text-pretty text-sm leading-relaxed text-white/45">{description}</p>
+      <h2 className="mt-5 text-lg font-semibold tracking-tight text-ivory">{title}</h2>
+      <p className="mt-2 max-w-md text-pretty text-sm leading-relaxed text-ivory/45">{description}</p>
       {children ? <div className="mt-6 flex flex-wrap items-center justify-center gap-3">{children}</div> : null}
     </div>
   );

@@ -8,7 +8,7 @@ import { Input, Label } from "@/components/ui/form";
 import { ApiClientError, apiRequest } from "@/lib/api-client";
 
 function ErrorText({ value }: { value: string | null }) {
-  return value ? <p className="mt-2 text-xs text-flame-300">{value}</p> : null;
+  return value ? <p className="mt-2 text-xs text-gold-300">{value}</p> : null;
 }
 
 export function FxRateForm({ currentRateMicro }: { currentRateMicro: number | null }) {
@@ -39,8 +39,8 @@ export function FxRateForm({ currentRateMicro }: { currentRateMicro: number | nu
 
   return (
     <form onSubmit={onSubmit} className="space-y-4">
-      <p className="text-xs leading-relaxed text-white/45">
-        Taux exprimé en micro-unités : <code className="text-white/70">7874</code> signifie 1 HTG = 0,007874 USD
+      <p className="text-xs leading-relaxed text-ivory/45">
+        Taux exprimé en micro-unités : <code className="text-ivory/70">7874</code> signifie 1 HTG = 0,007874 USD
         (soit ~127 HTG pour 1 USD). Aucun taux n&apos;est inventé par l&apos;application.
       </p>
       <div className="grid gap-4 sm:grid-cols-3">
@@ -110,7 +110,7 @@ export function FeeForm() {
             id="fee-currency"
             value={currency}
             onChange={(e) => setCurrency(e.target.value)}
-            className="h-11 w-full rounded-xl border border-white/10 bg-white/[0.04] px-3.5 text-sm text-white"
+            className="h-11 w-full rounded-xl border border-ivory/10 bg-ivory/[0.04] px-3.5 text-sm text-ivory"
           >
             <option value="HTG">HTG</option>
             <option value="USD">USD</option>

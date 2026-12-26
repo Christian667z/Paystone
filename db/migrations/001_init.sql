@@ -170,3 +170,45 @@ INSERT INTO wallets (id, owner_type, code, currency) VALUES
   ('00000000-0000-4000-8000-000000000003', 'system', 'SYSTEM_REVENUE_USD', 'USD'),
   ('00000000-0000-4000-8000-000000000004', 'system', 'SYSTEM_CARD_FUNDING_USD', 'USD')
 ON CONFLICT (code) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS notifications (
+  id UUID PRIMARY KEY,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  type TEXT NOT NULL,
+  title TEXT NOT NULL,
+  body TEXT NOT NULL,
+  metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+  read_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS notification_preferences (
+  user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  payments BOOLEAN NOT NULL DEFAULT TRUE,
+  security BOOLEAN NOT NULL DEFAULT TRUE,
+  low_balance BOOLEAN NOT NULL DEFAULT TRUE,
+  low_balance_threshold_minor BIGINT NOT NULL DEFAULT 1000,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS kyc_cases (
+  id UUID PRIMARY KEY,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  status TEXT NOT NULL DEFAULT 'pending_review',
+  payload_enc TEXT NOT NULL,
+  rejection_reason TEXT,
+  reviewed_by UUID REFERENCES users(id),
+  submitted_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS support_tickets (
+  id UUID PRIMARY KEY,
+  user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  email TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  body TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

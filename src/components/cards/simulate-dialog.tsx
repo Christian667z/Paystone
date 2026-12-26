@@ -158,7 +158,7 @@ export function SimulateDialog({
         {formError ? <FormAlert>{formError}</FormAlert> : null}
 
         {card.status === "inactive" ? (
-          <div className="rounded-xl border border-flame/25 bg-flame/[0.07] px-4 py-3 text-sm leading-relaxed text-flame-100">
+          <div className="rounded-xl border border-gold/25 bg-gold/[0.07] px-4 py-3 text-sm leading-relaxed text-gold-100">
             Votre carte est gelée : ce paiement sera refusé.
           </div>
         ) : null}
@@ -175,10 +175,10 @@ export function SimulateDialog({
                   onClick={() => selectPreset(index)}
                   aria-pressed={selected}
                   className={cn(
-                    "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-flame/60",
+                    "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60",
                     selected
-                      ? "border-flame/60 bg-flame/10 text-flame-200"
-                      : "border-white/10 bg-white/[0.03] text-white/60 hover:border-white/20 hover:text-white",
+                      ? "border-gold/60 bg-gold/10 text-gold-200"
+                      : "border-ivory/10 bg-ivory/[0.03] text-ivory/60 hover:border-ivory/20 hover:text-ivory",
                   )}
                 >
                   {preset.merchant}
@@ -190,10 +190,10 @@ export function SimulateDialog({
               onClick={() => selectPreset("custom")}
               aria-pressed={presetIndex === "custom"}
               className={cn(
-                "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-flame/60",
+                "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60",
                 presetIndex === "custom"
-                  ? "border-flame/60 bg-flame/10 text-flame-200"
-                  : "border-white/10 bg-white/[0.03] text-white/60 hover:border-white/20 hover:text-white",
+                  ? "border-gold/60 bg-gold/10 text-gold-200"
+                  : "border-ivory/10 bg-ivory/[0.03] text-ivory/60 hover:border-ivory/20 hover:text-ivory",
               )}
             >
               Autre marchand
@@ -246,7 +246,7 @@ export function SimulateDialog({
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={submitting}>
             Annuler
           </Button>
-          <Button type="submit" variant="flame-outline" disabled={submitting}>
+          <Button type="submit" variant="gold-outline" disabled={submitting}>
             {submitting ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />

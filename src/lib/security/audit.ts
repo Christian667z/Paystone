@@ -12,6 +12,8 @@ export type AuditAction =
   | "auth.mfa.disabled"
   | "auth.session.revoked"
   | "auth.session.revoked_all"
+  | "auth.password_changed"
+  | "kyc.submitted"
   | "cardholder.created"
   | "card.created"
   | "card.revealed"

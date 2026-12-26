@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { getDb, withTransaction } from "@/lib/db";
+import { getNotificationPreferences, notify } from "@/modules/notifications/service";
 
 export type LedgerTransactionType =
   | "DEPOSIT"
@@ -150,6 +151,19 @@ export function postTransfer(input: LedgerTransferInput): LedgerTransferResult {
       `INSERT INTO ledger_entries (id, transaction_id, wallet_id, direction, amount_minor, currency, balance_after, created_at)
        VALUES (?, ?, ?, 'CREDIT', ?, ?, ?, ?)`,
     ).run(crypto.randomUUID(), transactionId, to.id, input.amountMinor, input.currency, creditBalanceAfter, now);
+
+    if (from.owner_type === "user" && from.user_id) {
+      const prefs = getNotificationPreferences(from.user_id);
+      if (prefs.lowBalance && debitBalanceAfter < prefs.lowBalanceThresholdMinor) {
+        notify({
+          userId: from.user_id,
+          type: "balance.low",
+          title: "Solde faible",
+          body: `Votre portefeuille ${from.currency} est descendu à ${(debitBalanceAfter / 100).toFixed(2)} ${from.currency}.`,
+          metadata: { walletId: from.id, balanceAfter: debitBalanceAfter },
+        });
+      }
+    }
 
     // Invariant : la somme des écritures d'une transaction est toujours nulle.
     const balance = db

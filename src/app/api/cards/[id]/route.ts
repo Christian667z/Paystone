@@ -3,6 +3,7 @@ import { IssuingError } from "@/lib/issuing/errors";
 import { cancelCard, getCard, updateCardLimits, updateCardStatus } from "@/lib/issuing/service";
 import { recordAudit } from "@/lib/security/audit";
 import { checkRateLimit, clientIp } from "@/lib/security/rate-limit";
+import { notify } from "@/modules/notifications/service";
 import { updateCardSchema } from "@/lib/validation";
 
 interface RouteContext {
@@ -22,6 +23,13 @@ export async function PATCH(req: Request, { params }: RouteContext) {
     let card = existing;
     if (data.status) {
       card = await updateCardStatus(user.id, id, data.status);
+      notify({
+        userId: user.id,
+        type: data.status === "inactive" ? "card.frozen" : "card.reactivated",
+        title: data.status === "inactive" ? "Carte gelée" : "Carte réactivée",
+        body: `La carte « ${card.label} » (•••• ${card.last4}) ${data.status === "inactive" ? "est gelée" : "est de nouveau active"}.`,
+        metadata: { cardId: id },
+      });
       recordAudit({
         actorUserId: user.id,
         action: "card.status_changed",
@@ -59,6 +67,13 @@ export async function DELETE(req: Request, { params }: RouteContext) {
     const user = await requireApiUser(req);
     const { id } = await params;
     const card = await cancelCard(user.id, id);
+    notify({
+      userId: user.id,
+      type: "card.canceled",
+      title: "Carte annulée",
+      body: `La carte « ${card.label} » a été annulée définitivement.`,
+      metadata: { cardId: id },
+    });
     recordAudit({
       actorUserId: user.id,
       action: "card.canceled",

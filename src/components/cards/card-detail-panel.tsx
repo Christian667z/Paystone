@@ -47,20 +47,20 @@ function SecretRow({
   onCopy: () => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5">
+    <div className="flex items-center justify-between gap-2 rounded-xl border border-ivory/[0.08] bg-night-deep/30 px-3 py-2.5">
       <div className="min-w-0">
-        <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-white/40">{label}</p>
-        <p className="mt-0.5 truncate font-mono text-sm font-medium text-white tabular-nums">{value}</p>
+        <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-ivory/40">{label}</p>
+        <p className="mt-0.5 truncate font-mono text-sm font-medium text-ivory tabular-nums">{value}</p>
       </div>
       <button
         type="button"
         onClick={onCopy}
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white/50 transition-colors hover:bg-white/[0.08] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-flame/60"
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ivory/50 transition-colors hover:bg-ivory/[0.08] hover:text-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
         aria-label={`Copier : ${label}`}
         title="Copier"
       >
         {copied ? (
-          <Check className="h-4 w-4 text-flame" aria-hidden="true" />
+          <Check className="h-4 w-4 text-gold" aria-hidden="true" />
         ) : (
           <Copy className="h-4 w-4" aria-hidden="true" />
         )}
@@ -277,16 +277,16 @@ export function CardDetailPanel({
         />
 
         {revealed ? (
-          <div className="mt-4 rounded-2xl border border-flame/25 bg-flame/[0.06] p-4 duration-200 animate-in fade-in-0 slide-in-from-top-1">
+          <div className="mt-4 rounded-2xl border border-gold/25 bg-gold/[0.06] p-4 duration-200 animate-in fade-in-0 slide-in-from-top-1">
             <div className="flex items-center justify-between gap-3">
-              <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-flame-300">
+              <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-gold-300">
                 <Timer className="h-3.5 w-3.5" aria-hidden="true" />
                 Masqué dans {secondsLeft} s
               </p>
               <button
                 type="button"
                 onClick={hideReveal}
-                className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium text-white/60 transition-colors hover:bg-white/[0.06] hover:text-white"
+                className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium text-ivory/60 transition-colors hover:bg-ivory/[0.06] hover:text-ivory"
               >
                 <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
                 Masquer
@@ -318,13 +318,13 @@ export function CardDetailPanel({
               </div>
             </div>
 
-            <p className="mt-3 text-[11px] leading-relaxed text-white/40">
+            <p className="mt-3 text-[11px] leading-relaxed text-ivory/40">
               Ne partagez ces informations avec personne. Elles disparaîtront automatiquement à la fin du
               compte à rebours.
             </p>
-            <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-white/10">
+            <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-ivory/10">
               <div
-                className="h-full rounded-full bg-flame transition-[width] duration-300 ease-linear"
+                className="h-full rounded-full bg-gold transition-[width] duration-300 ease-linear"
                 style={{ width: `${Math.max(0, Math.min(100, (secondsLeft / 30) * 100))}%` }}
               />
             </div>
@@ -334,10 +334,10 @@ export function CardDetailPanel({
         {/* Actions */}
         <div className="mt-5 space-y-2.5">
           {canceled ? (
-            <div className="flex items-start gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.03] px-4 py-4 text-sm leading-relaxed text-white/50">
+            <div className="flex items-start gap-3 rounded-2xl border border-ivory/[0.08] bg-ivory/[0.03] px-4 py-4 text-sm leading-relaxed text-ivory/50">
               {card.kind === "single_use" && card.used ? (
                 <>
-                  <CircleCheck className="mt-0.5 h-4 w-4 shrink-0 text-flame" aria-hidden="true" />
+                  <CircleCheck className="mt-0.5 h-4 w-4 shrink-0 text-gold" aria-hidden="true" />
                   <span>
                     Cette carte à usage unique a été utilisée : elle s’est annulée automatiquement après le
                     paiement accepté.
@@ -345,7 +345,7 @@ export function CardDetailPanel({
                 </>
               ) : (
                 <>
-                  <CircleX className="mt-0.5 h-4 w-4 shrink-0 text-white/45" aria-hidden="true" />
+                  <CircleX className="mt-0.5 h-4 w-4 shrink-0 text-ivory/45" aria-hidden="true" />
                   <span>
                     Cette carte est annulée : elle ne peut plus être utilisée et ses informations ne sont plus
                     disponibles.
@@ -358,8 +358,8 @@ export function CardDetailPanel({
               {!revealed ? (
                 <>
                   {mfaEnabled ? (
-                    <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
-                      <label htmlFor="reveal-mfa" className="text-[11px] font-medium text-white/55">
+                    <div className="rounded-xl border border-ivory/10 bg-ivory/[0.03] px-3 py-2.5">
+                      <label htmlFor="reveal-mfa" className="text-[11px] font-medium text-ivory/55">
                         Code d&apos;authentification à deux facteurs
                       </label>
                       <input
@@ -369,7 +369,7 @@ export function CardDetailPanel({
                         inputMode="numeric"
                         maxLength={6}
                         placeholder="123456"
-                        className="mt-1 h-9 w-full rounded-lg border border-white/10 bg-black/40 px-3 font-mono text-sm tracking-widest text-white outline-none focus:border-flame/70"
+                        className="mt-1 h-9 w-full rounded-lg border border-ivory/10 bg-night-deep/40 px-3 font-mono text-sm tracking-widest text-ivory outline-none focus:border-gold/70"
                       />
                     </div>
                   ) : null}
@@ -421,7 +421,7 @@ export function CardDetailPanel({
               {canSimulate ? (
                 <Button
                   type="button"
-                  variant="flame-outline"
+                  variant="gold-outline"
                   onClick={() => setSimulateOpen(true)}
                   disabled={busy !== null}
                   className="w-full"
@@ -433,7 +433,7 @@ export function CardDetailPanel({
                   </span>
                 </Button>
               ) : (
-                <p className="rounded-xl border border-white/[0.07] bg-white/[0.02] px-3.5 py-2.5 text-center text-[11px] leading-relaxed text-white/35">
+                <p className="rounded-xl border border-ivory/[0.07] bg-ivory/[0.02] px-3.5 py-2.5 text-center text-[11px] leading-relaxed text-ivory/35">
                   La simulation de paiement est désactivée en mode production.
                 </p>
               )}
@@ -443,7 +443,7 @@ export function CardDetailPanel({
                   type="button"
                   onClick={() => setCancelOpen(true)}
                   disabled={busy !== null}
-                  className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs text-white/40 transition-colors hover:bg-flame/[0.08] hover:text-flame-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-flame/60 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs text-ivory/40 transition-colors hover:bg-gold/[0.08] hover:text-gold-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 disabled:opacity-50"
                 >
                   <CircleX className="h-3.5 w-3.5" aria-hidden="true" />
                   Annuler définitivement cette carte
@@ -507,7 +507,7 @@ export function CardDetailPanel({
               <FieldError>{limitsErrors.limitMonthly}</FieldError>
             </div>
           </div>
-          <p className="text-xs leading-relaxed text-white/35">
+          <p className="text-xs leading-relaxed text-ivory/35">
             Les plafonds s’appliquent immédiatement. En mode Stripe, retirer tous les plafonds personnalisés
             réapplique les limites par défaut de votre programme.
           </p>
@@ -545,8 +545,8 @@ export function CardDetailPanel({
         description="Cette action est définitive et ne peut pas être annulée."
       >
         <div className="space-y-5">
-          <p className="text-sm leading-relaxed text-white/55">
-            La carte <span className="font-medium text-white">« {card.label} »</span> (•••• {card.last4}) sera
+          <p className="text-sm leading-relaxed text-ivory/55">
+            La carte <span className="font-medium text-ivory">« {card.label} »</span> (•••• {card.last4}) sera
             annulée immédiatement. Toutes les tentatives de paiement seront refusées et ses informations ne
             pourront plus être révélées.
           </p>

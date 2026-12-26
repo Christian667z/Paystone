@@ -52,7 +52,7 @@ export function CategoryIcon({
   return (
     <span
       className={cn(
-        "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.04] text-white/75",
+        "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-ivory/[0.08] bg-ivory/[0.04] text-ivory/75",
         className,
       )}
       aria-hidden="true"
@@ -84,45 +84,45 @@ export function TransactionRow({
       <CategoryIcon category={tx.category} />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <p className="truncate text-sm font-medium text-white">{tx.merchant}</p>
+          <p className="truncate text-sm font-medium text-ivory">{tx.merchant}</p>
           {pending ? (
-            <span className="shrink-0 rounded-full border border-white/15 px-2 py-0.5 text-[10px] font-medium leading-none text-white/60">
+            <span className="shrink-0 rounded-full border border-ivory/15 px-2 py-0.5 text-[10px] font-medium leading-none text-ivory/60">
               En attente
             </span>
           ) : null}
           {refunded ? (
-            <span className="shrink-0 rounded-full border border-white/15 px-2 py-0.5 text-[10px] font-medium leading-none text-white/60">
+            <span className="shrink-0 rounded-full border border-ivory/15 px-2 py-0.5 text-[10px] font-medium leading-none text-ivory/60">
               Remboursé
             </span>
           ) : null}
           {declined ? (
-            <span className="shrink-0 rounded-full border border-flame/30 bg-flame/10 px-2 py-0.5 text-[10px] font-medium leading-none text-flame-200">
+            <span className="shrink-0 rounded-full border border-gold/30 bg-gold/10 px-2 py-0.5 text-[10px] font-medium leading-none text-gold-200">
               Refusé
             </span>
           ) : null}
         </div>
-        <p className="mt-1 truncate text-xs text-white/40">{meta.join(" · ")}</p>
+        <p className="mt-1 truncate text-xs text-ivory/40">{meta.join(" · ")}</p>
       </div>
       <div className="shrink-0 text-right">
         <p
           className={cn(
             "font-mono text-sm font-medium tabular-nums",
             declined
-              ? "text-white/35 line-through decoration-flame/70"
+              ? "text-ivory/35 line-through decoration-gold/70"
               : refunded || pending
-                ? "text-white/55"
-                : "text-white",
+                ? "text-ivory/55"
+                : "text-ivory",
           )}
         >
           {sign}
           {amount}
         </p>
         {declined ? (
-          <p className="mt-1 max-w-[160px] truncate text-[11px] leading-none text-flame-400" title={tx.declineReason ?? undefined}>
+          <p className="mt-1 max-w-[160px] truncate text-[11px] leading-none text-gold-400" title={tx.declineReason ?? undefined}>
             {tx.declineReason ?? "Paiement refusé"}
           </p>
         ) : null}
-        {refunded ? <p className="mt-1 text-[11px] leading-none text-white/40">Remboursé</p> : null}
+        {refunded ? <p className="mt-1 text-[11px] leading-none text-ivory/40">Remboursé</p> : null}
       </div>
     </div>
   );

@@ -6,6 +6,7 @@ import { getDb } from "./db";
 import { checkRateLimit } from "./security/rate-limit";
 import { decryptText, encryptText, hashIp, safeEqualHex } from "./security/crypto";
 import { verifyTotp } from "./security/totp";
+import { notify } from "@/modules/notifications/service";
 import type { UserDTO, UserRole } from "./types";
 
 const SESSION_COOKIE = "paystone_session";
@@ -83,6 +84,15 @@ export async function authenticate(
       failures >= MAX_FAILED_LOGINS ? now + LOCKOUT_MS : null,
       row.id,
     );
+    if (failures >= MAX_FAILED_LOGINS) {
+      notify({
+        userId: row.id,
+        type: "security.alert",
+        title: "Compte verrouillé",
+        body: `${failures} tentatives de connexion infructueuses : le compte est verrouillé pour 15 minutes.`,
+        metadata: { event: "login_lockout" },
+      });
+    }
     throw new ApiError("Adresse e-mail ou mot de passe incorrect.", 401);
   }
 

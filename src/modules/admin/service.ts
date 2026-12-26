@@ -35,6 +35,26 @@ export function getAdminOverview() {
   const deposits = db
     .prepare("SELECT id, user_id, provider, amount_minor, status, created_at FROM deposit_requests ORDER BY created_at DESC LIMIT 50")
     .all();
+  const kycCases = db
+    .prepare("SELECT id, user_id, status, rejection_reason, submitted_at FROM kyc_cases ORDER BY submitted_at DESC LIMIT 50")
+    .all() as unknown as Array<{ id: string; user_id: string; status: string; rejection_reason: string | null; submitted_at: number }>;
+  const supportTickets = db
+    .prepare("SELECT id, user_id, email, subject, body, status, created_at FROM support_tickets ORDER BY created_at DESC LIMIT 50")
+    .all() as unknown as Array<{ id: string; user_id: string | null; email: string; subject: string; body: string; status: string; created_at: number }>;
+  const notificationsCount = (
+    db.prepare("SELECT COUNT(*) AS n FROM notifications").get() as unknown as { n: number }
+  ).n;
+
+  // Liste de conformité explicite : aucune case n'est cochée par simple implémentation technique.
+  const compliance = [
+    { item: "Conditions générales, confidentialité et remboursements publiés", status: "documentation publiée — à valider juridiquement" },
+    { item: "Vérification d'identité (KYC) documentaire par prestataire agréé", status: "non opérationnel — dossiers en attente de revue" },
+    { item: "Contrôles AML / sanctions et obligations réglementaires haïtiennes", status: "non implémenté" },
+    { item: "Fournisseur de dépôts MonCash / NatCash", status: "non opérationnel — accès requis" },
+    { item: "Émetteur de cartes compatible marché haïtien (Freda Pay ou autre)", status: "non opérationnel — validation requise" },
+    { item: "Certification PCI-DSS et audit de sécurité indépendant", status: "non obtenu" },
+    { item: "Canal de support humain et SMTP transactionnel", status: "non configuré" },
+  ];
 
   return {
     users,
@@ -44,6 +64,10 @@ export function getAdminOverview() {
     fees: listFeeConfigs(),
     audit: audit.map((row) => ({ ...row, createdAt: new Date(row.created_at).toISOString() })),
     deposits,
+    kycCases: kycCases.map((k) => ({ ...k, submittedAt: new Date(k.submitted_at).toISOString() })),
+    supportTickets: supportTickets.map((t) => ({ ...t, createdAt: new Date(t.created_at).toISOString() })),
+    notificationsCount,
+    compliance,
   };
 }
 
