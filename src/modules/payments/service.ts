@@ -53,7 +53,6 @@ function toDto(row: DepositRow): DepositRequestDTO {
   };
 }
 
-/** Crée une demande de dépôt : le prestataire doit être configuré et authentifié. */
 export async function requestDeposit(input: {
   userId: string;
   providerCode: string;
@@ -68,13 +67,14 @@ export async function requestDeposit(input: {
   const now = Date.now();
   const id = crypto.randomUUID();
   const expiresAt = now + DEPOSIT_TTL_MS;
+  const db = await getDb();
 
-  const existing = getDb()
+  const existing = await db
     .prepare("SELECT * FROM deposit_requests WHERE idempotency_key = ? AND user_id = ?")
-    .get(input.idempotencyKey, input.userId) as unknown as DepositRow | undefined;
+    .get<DepositRow>(input.idempotencyKey, input.userId);
   if (existing) return toDto(existing);
 
-  getDb()
+  await db
     .prepare(
       `INSERT INTO deposit_requests
          (id, user_id, provider, amount_minor, currency, status, provider_ref, idempotency_key, expires_at, created_at, updated_at)
@@ -82,7 +82,6 @@ export async function requestDeposit(input: {
     )
     .run(id, input.userId, provider.code, input.amountHtgMinor, input.idempotencyKey, expiresAt, now, now);
 
-  // Appel prestataire : lève ProviderNotConfiguredError (503) si non opérationnel.
   const remote = await provider.createDepositRequest({
     requestId: id,
     userId: input.userId,
@@ -93,22 +92,20 @@ export async function requestDeposit(input: {
     phone: input.phone,
   });
 
-  getDb()
-    .prepare("UPDATE deposit_requests SET provider_ref = ?, updated_at = ? WHERE id = ?")
-    .run(remote.providerRef, Date.now(), id);
-  recordAudit({
+  await db.prepare("UPDATE deposit_requests SET provider_ref = ?, updated_at = ? WHERE id = ?").run(remote.providerRef, Date.now(), id);
+  await recordAudit({
     actorUserId: input.userId,
     action: "deposit.requested",
     targetType: "deposit_request",
     targetId: id,
     metadata: { provider: provider.code, amountMinor: input.amountHtgMinor },
   });
-  return toDto(getDb().prepare("SELECT * FROM deposit_requests WHERE id = ?").get(id) as unknown as DepositRow);
+  return toDto((await db.prepare("SELECT * FROM deposit_requests WHERE id = ?").get<DepositRow>(id))!);
 }
 
 /**
- * Traite une notification authentifiée : signature → anti-rejeu → vérification auprès du
- * prestataire → écriture idempotente dans le ledger → crédit du portefeuille.
+ * Traite une notification authentifiée : signature → anti-rejeu → vérification auprès
+ * du prestataire → écriture idempotente dans le ledger → crédit du portefeuille.
  */
 export async function processProviderWebhook(
   providerCode: string,
@@ -120,45 +117,47 @@ export async function processProviderWebhook(
     throw new ApiError("Signature de webhook invalide ou charges manquantes.", 400);
   }
 
-  const db = getDb();
-  const seen = db
+  const db = await getDb();
+  const seen = await db
     .prepare("SELECT id FROM webhook_events WHERE provider = ? AND event_id = ?")
-    .get(provider.code, verified.eventId!) as unknown as { id: string } | undefined;
+    .get<{ id: string }>(provider.code, verified.eventId);
   if (seen) return { accepted: true, duplicate: true };
 
-  const deposit = db
+  const deposit = await db
     .prepare("SELECT * FROM deposit_requests WHERE provider = ? AND provider_ref = ?")
-    .get(provider.code, verified.providerRef!) as unknown as DepositRow | undefined;
+    .get<DepositRow>(provider.code, verified.providerRef);
   if (!deposit) {
-    db.prepare(
-      "INSERT INTO webhook_events (id, provider, event_id, status, error, received_at) VALUES (?, ?, ?, 'ignored', ?, ?)",
-    ).run(crypto.randomUUID(), provider.code, verified.eventId!, "unknown_provider_ref", Date.now());
+    await db
+      .prepare(
+        "INSERT INTO webhook_events (id, provider, event_id, status, error, received_at) VALUES (?, ?, ?, 'ignored', ?, ?)",
+      )
+      .run(crypto.randomUUID(), provider.code, verified.eventId, "unknown_provider_ref", Date.now());
     return { accepted: true, duplicate: false };
   }
 
-  // Vérification auprès du prestataire : jamais de crédit sur la seule notification.
-  const confirmation = await provider.verifyWithProvider(verified.providerRef!);
+  const confirmation = await provider.verifyWithProvider(verified.providerRef);
   if (!confirmation.confirmed || confirmation.amountMinor !== deposit.amount_minor || confirmation.currency !== "HTG") {
-    db.prepare(
-      "INSERT INTO webhook_events (id, provider, event_id, status, error, received_at) VALUES (?, ?, ?, 'rejected', ?, ?)",
-    ).run(crypto.randomUUID(), provider.code, verified.eventId!, "provider_verification_failed", Date.now());
+    await db
+      .prepare(
+        "INSERT INTO webhook_events (id, provider, event_id, status, error, received_at) VALUES (?, ?, ?, 'rejected', ?, ?)",
+      )
+      .run(crypto.randomUUID(), provider.code, verified.eventId, "provider_verification_failed", Date.now());
     throw new ApiError("La transaction n'a pas été confirmée par le prestataire.", 400);
   }
 
-  // Toutes les écritures financières sont atomiques et synchrones.
-  return withTransaction(() => {
-    const txDb = getDb();
-    const duplicateEvent = txDb
+  return withTransaction(async (tx) => {
+    const duplicateEvent = await tx
       .prepare("SELECT id FROM webhook_events WHERE provider = ? AND event_id = ?")
-      .get(provider.code, verified.eventId!) as unknown as { id: string } | undefined;
+      .get<{ id: string }>(provider.code, verified.eventId!);
     if (duplicateEvent) return { accepted: true, duplicate: true };
 
-    const wallet = getUserWalletByCurrency(deposit.user_id, "HTG");
-    const result = postTransfer({
+    const wallet = await getUserWalletByCurrency(deposit.user_id, "HTG");
+    const clearing = await getSystemWalletId("SYSTEM_CLEARING_HTG");
+    const result = await postTransfer({
       idempotencyKey: `deposit:${provider.code}:${verified.providerRef}`,
       type: "DEPOSIT",
       userId: deposit.user_id,
-      fromWalletId: getSystemWalletId("SYSTEM_CLEARING_HTG"),
+      fromWalletId: clearing,
       toWalletId: wallet.id,
       amountMinor: deposit.amount_minor,
       currency: "HTG",
@@ -166,11 +165,13 @@ export async function processProviderWebhook(
       providerRef: verified.providerRef,
     });
 
-    txDb.prepare("UPDATE deposit_requests SET status = 'completed', updated_at = ? WHERE id = ?").run(Date.now(), deposit.id);
-    txDb.prepare(
-      "INSERT INTO webhook_events (id, provider, event_id, status, error, received_at) VALUES (?, ?, ?, 'processed', NULL, ?)",
-    ).run(crypto.randomUUID(), provider.code, verified.eventId!, Date.now());
-    recordAudit({
+    await tx.prepare("UPDATE deposit_requests SET status = 'completed', updated_at = ? WHERE id = ?").run(Date.now(), deposit.id);
+    await tx
+      .prepare(
+        "INSERT INTO webhook_events (id, provider, event_id, status, error, received_at) VALUES (?, ?, ?, 'processed', NULL, ?)",
+      )
+      .run(crypto.randomUUID(), provider.code, verified.eventId!, Date.now());
+    await recordAudit({
       actorUserId: deposit.user_id,
       action: "ledger.posted",
       targetType: "financial_transaction",
@@ -181,9 +182,10 @@ export async function processProviderWebhook(
   });
 }
 
-export function listDepositRequests(userId: string): DepositRequestDTO[] {
-  const rows = getDb()
+export async function listDepositRequests(userId: string): Promise<DepositRequestDTO[]> {
+  const db = await getDb();
+  const rows = await db
     .prepare("SELECT * FROM deposit_requests WHERE user_id = ? ORDER BY created_at DESC LIMIT 100")
-    .all(userId) as unknown as DepositRow[];
+    .all<DepositRow>(userId);
   return rows.map(toDto);
 }

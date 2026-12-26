@@ -134,12 +134,12 @@ function luhnCheckDigit(partial: string): string {
  * Dérive de façon déterministe les coordonnées fictives d'une carte de démo à partir
  * de la clé maîtresse et de l'identifiant de la carte : aucun PAN/CVC n'est stocké en base.
  */
-export function deriveDemoCardSecret(
+export async function deriveDemoCardSecret(
   cardId: string,
   expMonth: number,
   expYear: number,
-): { number: string; cvc: string; expMonth: number; expYear: number } {
-  const digest = crypto.createHmac("sha256", getMasterKey()).update(`paystone-demo-card:${cardId}`).digest();
+): Promise<{ number: string; cvc: string; expMonth: number; expYear: number }> {
+  const digest = crypto.createHmac("sha256", await getMasterKey()).update(`paystone-demo-card:${cardId}`).digest();
   const partial = "4242" + Array.from(digest.subarray(0, 11), (byte) => String(byte % 10)).join("");
   return {
     number: partial + luhnCheckDigit(partial),
@@ -248,10 +248,12 @@ function parsePayload(raw: string): StoredCardholderPayload {
   }
 }
 
-function getCardholderRow(userId: string, mode: StorageMode = currentStorageMode()): CardholderRow | undefined {
-  return getDb()
-    .prepare("SELECT * FROM cardholders WHERE user_id = ? AND mode = ?")
-    .get(userId, mode) as unknown as CardholderRow | undefined;
+async function getCardholderRow(
+  userId: string,
+  mode: StorageMode = currentStorageMode(),
+): Promise<CardholderRow | undefined> {
+  const db = await getDb();
+  return db.prepare("SELECT * FROM cardholders WHERE user_id = ? AND mode = ?").get<CardholderRow>(userId, mode);
 }
 
 function rowToCardholder(row: CardholderRow): CardholderDTO {
@@ -284,7 +286,7 @@ export async function getCardholder(
   userId: string,
   options: { refresh?: boolean } = {},
 ): Promise<CardholderDTO | null> {
-  let row = getCardholderRow(userId);
+  let row = await getCardholderRow(userId);
   if (!row) return null;
 
   if (options.refresh && row.mode === "stripe" && getMode() !== "demo") {
@@ -298,10 +300,11 @@ export async function getCardholder(
           disabledReason: remote.requirements?.disabled_reason ?? null,
         },
       };
-      getDb()
+      const db = await getDb();
+      await db
         .prepare("UPDATE cardholders SET status = ?, payload = ?, updated_at = ? WHERE user_id = ? AND mode = ?")
         .run(status, JSON.stringify(payload), Date.now(), userId, row.mode);
-      row = getCardholderRow(userId, "stripe");
+      row = await getCardholderRow(userId, "stripe");
     } catch {
       // Rafraîchissement best-effort : on garde les informations locales.
     }
@@ -316,10 +319,10 @@ export async function createCardholder(
   input: CardholderInput,
   meta: { ip: string; userAgent: string },
 ): Promise<CardholderDTO> {
-  const db = getDb();
+  const db = await getDb();
   const mode: AppMode = getMode();
   const storedMode: StorageMode = mode === "demo" ? "demo" : "stripe";
-  if (getCardholderRow(userId, storedMode)) {
+  if (await getCardholderRow(userId, storedMode)) {
     throw new IssuingError("Votre profil émetteur existe déjà.", 409, "cardholder_exists");
   }
 
@@ -377,27 +380,28 @@ export async function createCardholder(
     };
   }
 
-  db.prepare(
-    `INSERT INTO cardholders (user_id, provider_id, mode, status, payload, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-  ).run(userId, providerId, storedMode, status, JSON.stringify(payload), now, now);
+  await db
+    .prepare(
+      `INSERT INTO cardholders (user_id, provider_id, mode, status, payload, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(userId, providerId, storedMode, status, JSON.stringify(payload), now, now);
 
-  return rowToCardholder(getCardholderRow(userId, storedMode)!);
+  return rowToCardholder((await getCardholderRow(userId, storedMode))!);
 }
 
 /* -------------------------------------------------------------------------- */
 /*                                   Cartes                                   */
 /* -------------------------------------------------------------------------- */
 
-function getHolderName(userId: string): string {
-  const holder = getCardholderRow(userId);
+async function getHolderName(userId: string): Promise<string> {
+  const holder = await getCardholderRow(userId);
   if (holder) {
     const payload = parsePayload(holder.payload);
     return `${payload.firstName} ${payload.lastName}`.trim();
   }
-  const user = getDb().prepare("SELECT name FROM users WHERE id = ?").get(userId) as unknown as
-    | { name: string }
-    | undefined;
+  const db = await getDb();
+  const user = await db.prepare("SELECT name FROM users WHERE id = ?").get<{ name: string }>(userId);
   return user?.name ?? "Titulaire";
 }
 
@@ -419,30 +423,33 @@ function rowToCard(row: CardRow, holderName: string): CardDTO {
   };
 }
 
-function getCardRow(userId: string, cardId: string): CardRow | undefined {
-  return getDb()
+async function getCardRow(userId: string, cardId: string): Promise<CardRow | undefined> {
+  const db = await getDb();
+  return db
     .prepare("SELECT * FROM cards WHERE id = ? AND user_id = ? AND mode = ?")
-    .get(cardId, userId, currentStorageMode()) as unknown as CardRow | undefined;
+    .get<CardRow>(cardId, userId, currentStorageMode());
 }
 
 /** Liste les cartes de l'utilisateur pour le mode courant (appeler sync avant si besoin). */
-export function listCards(userId: string): CardDTO[] {
-  const rows = getDb()
-    .prepare("SELECT * FROM cards WHERE user_id = ? AND mode = ? ORDER BY created_at DESC, rowid DESC")
-    .all(userId, currentStorageMode()) as unknown as CardRow[];
-  const holderName = getHolderName(userId);
+export async function listCards(userId: string): Promise<CardDTO[]> {
+  const db = await getDb();
+  const rows = await db
+    .prepare("SELECT * FROM cards WHERE user_id = ? AND mode = ? ORDER BY created_at DESC, id DESC")
+    .all<CardRow>(userId, currentStorageMode());
+  const holderName = await getHolderName(userId);
   return rows.map((row) => rowToCard(row, holderName));
 }
 
 /** Retourne une carte de l'utilisateur (ou null). */
-export function getCard(userId: string, cardId: string): CardDTO | null {
-  const row = getCardRow(userId, cardId);
-  return row ? rowToCard(row, getHolderName(userId)) : null;
+export async function getCard(userId: string, cardId: string): Promise<CardDTO | null> {
+  const row = await getCardRow(userId, cardId);
+  return row ? rowToCard(row, await getHolderName(userId)) : null;
 }
 
-function updateCardRowFromStripe(localId: string, remote: stripe.StripeCard): void {
+async function updateCardRowFromStripe(localId: string, remote: stripe.StripeCard): Promise<void> {
   const limits = stripe.limitsFromStripeCard(remote);
-  getDb()
+  const db = await getDb();
+  await db
     .prepare(
       `UPDATE cards
           SET last4 = ?, exp_month = ?, exp_year = ?, brand = ?, currency = ?,
@@ -469,20 +476,20 @@ function updateCardRowFromStripe(localId: string, remote: stripe.StripeCard): vo
  */
 export async function syncCardsFromStripe(userId: string): Promise<void> {
   if (getMode() === "demo") return;
-  const holder = getCardholderRow(userId, "stripe");
+  const holder = await getCardholderRow(userId, "stripe");
   if (!holder || holder.mode !== "stripe") return;
 
   const remoteCards = await stripe.stripeListCards(holder.provider_id);
-  const db = getDb();
-  const localRows = db
+  const db = await getDb();
+  const localRows = await db
     .prepare("SELECT * FROM cards WHERE user_id = ? AND mode = 'stripe'")
-    .all(userId) as unknown as CardRow[];
+    .all<CardRow>(userId);
   const byProviderId = new Map(localRows.map((row) => [row.provider_card_id, row]));
 
   for (const remote of remoteCards) {
     const existing = byProviderId.get(remote.id);
     if (existing) {
-      updateCardRowFromStripe(existing.id, remote);
+      await updateCardRowFromStripe(existing.id, remote);
       continue;
     }
 
@@ -492,12 +499,14 @@ export async function syncCardsFromStripe(userId: string): Promise<void> {
     const kind: CardKind = metadata.paystone_kind === "single_use" ? "single_use" : "reusable";
     const label = (metadata.paystone_label || "").trim() || "Carte Stripe";
     const now = Date.now();
-    db.prepare(
-      `INSERT INTO cards
-         (id, user_id, mode, provider_card_id, label, kind, currency, last4, exp_month, exp_year, brand, status,
-          limit_per_tx, limit_monthly, created_at, updated_at)
-       VALUES (?, ?, 'stripe', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(
+    await db
+      .prepare(
+        `INSERT INTO cards
+           (id, user_id, mode, provider_card_id, label, kind, currency, last4, exp_month, exp_year, brand, status,
+            limit_per_tx, limit_monthly, created_at, updated_at)
+         VALUES (?, ?, 'stripe', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
       crypto.randomUUID(),
       userId,
       remote.id,
@@ -520,15 +529,15 @@ export async function syncCardsFromStripe(userId: string): Promise<void> {
 /** Synchronise une seule carte depuis Stripe (statut, plafonds, derniers chiffres…). */
 export async function syncCardFromStripe(userId: string, cardId: string): Promise<void> {
   if (getMode() === "demo") return;
-  const row = getCardRow(userId, cardId);
+  const row = await getCardRow(userId, cardId);
   if (!row) return;
   const remote = await stripe.stripeRetrieveCard(row.provider_card_id);
-  updateCardRowFromStripe(row.id, remote);
+  await updateCardRowFromStripe(row.id, remote);
 }
 
 /* ------------------------------ Création carte ----------------------------- */
 
-function insertDemoTransaction(params: {
+async function insertDemoTransaction(params: {
   userId: string;
   cardId: string;
   amount: number;
@@ -540,9 +549,10 @@ function insertDemoTransaction(params: {
   status: TransactionStatus;
   declineReason: string | null;
   createdAt: number;
-}): string {
+}): Promise<string> {
   const id = `demo_tx_${randomHex(8)}`;
-  getDb()
+  const db = await getDb();
+  await db
     .prepare(
       `INSERT INTO demo_transactions
          (id, user_id, card_id, amount, currency, merchant, category, city, country, status, decline_reason, created_at)
@@ -566,14 +576,14 @@ function insertDemoTransaction(params: {
 }
 
 /** Génère quelques paiements fictifs (dans la limite des plafonds) pour égayer le mode démo. */
-function seedDemoTransactions(userId: string, cardId: string, input: CreateCardInput): void {
+async function seedDemoTransactions(userId: string, cardId: string, input: CreateCardInput): Promise<void> {
   const now = new Date();
   const nowMs = now.getTime();
   const monthStart = startOfMonthMs(now);
   const dayOfMonth = now.getDate();
   let remainingMonthly = input.limitMonthly;
 
-  DEMO_SEED_TRANSACTIONS.forEach((seed, index) => {
+  for (const [index, seed] of DEMO_SEED_TRANSACTIONS.entries()) {
     if (input.limitPerTx !== null && seed.amount > input.limitPerTx) return;
     if (remainingMonthly !== null && seed.amount > remainingMonthly) return;
 
@@ -582,7 +592,7 @@ function seedDemoTransactions(userId: string, cardId: string, input: CreateCardI
     if (ts < monthStart) ts = monthStart + (index + 1) * 60 * 1000;
     if (ts > nowMs) ts = nowMs - (index + 1) * 60 * 1000;
 
-    insertDemoTransaction({
+    await insertDemoTransaction({
       userId,
       cardId,
       amount: seed.amount,
@@ -596,13 +606,13 @@ function seedDemoTransactions(userId: string, cardId: string, input: CreateCardI
       createdAt: ts,
     });
     if (remainingMonthly !== null) remainingMonthly -= seed.amount;
-  });
+  }
 }
 
 /** Émet une nouvelle carte virtuelle. */
 export async function createCard(userId: string, input: CreateCardInput): Promise<CardDTO> {
-  const db = getDb();
-  const holder = getCardholderRow(userId);
+  const db = await getDb();
+  const holder = await getCardholderRow(userId);
   if (!holder) {
     throw new IssuingError(
       "Créez d'abord votre profil émetteur avant d'émettre une carte virtuelle.",
@@ -643,14 +653,16 @@ export async function createCard(userId: string, input: CreateCardInput): Promis
     const expDate = new Date();
     const expMonth = expDate.getMonth() + 1;
     const expYear = expDate.getFullYear() + 3;
-    const secret = deriveDemoCardSecret(id, expMonth, expYear);
+    const secret = await deriveDemoCardSecret(id, expMonth, expYear);
 
-    db.prepare(
-      `INSERT INTO cards
-         (id, user_id, mode, provider_card_id, label, kind, currency, last4, exp_month, exp_year, brand, status,
-          limit_per_tx, limit_monthly, created_at, updated_at)
-       VALUES (?, ?, 'demo', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(
+    await db
+      .prepare(
+        `INSERT INTO cards
+           (id, user_id, mode, provider_card_id, label, kind, currency, last4, exp_month, exp_year, brand, status,
+            limit_per_tx, limit_monthly, created_at, updated_at)
+         VALUES (?, ?, 'demo', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
       id,
       userId,
       providerCardId,
@@ -669,10 +681,10 @@ export async function createCard(userId: string, input: CreateCardInput): Promis
     );
 
     if (input.kind === "reusable") {
-      seedDemoTransactions(userId, id, input);
+      await seedDemoTransactions(userId, id, input);
     }
 
-    return getCard(userId, id)!;
+    return (await getCard(userId, id))!;
   }
 
   // Mode Stripe : émission réelle (test ou live) via Stripe Issuing.
@@ -692,12 +704,14 @@ export async function createCard(userId: string, input: CreateCardInput): Promis
 
   const limits = stripe.limitsFromStripeCard(remote);
   const id = crypto.randomUUID();
-  db.prepare(
-    `INSERT INTO cards
-       (id, user_id, mode, provider_card_id, label, kind, currency, last4, exp_month, exp_year, brand, status,
-        limit_per_tx, limit_monthly, created_at, updated_at)
-     VALUES (?, ?, 'stripe', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(
+  await db
+    .prepare(
+      `INSERT INTO cards
+         (id, user_id, mode, provider_card_id, label, kind, currency, last4, exp_month, exp_year, brand, status,
+          limit_per_tx, limit_monthly, created_at, updated_at)
+       VALUES (?, ?, 'stripe', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(
     id,
     userId,
     remote.id,
@@ -715,14 +729,14 @@ export async function createCard(userId: string, input: CreateCardInput): Promis
     now,
   );
 
-  return getCard(userId, id)!;
+  return (await getCard(userId, id))!;
 }
 
 /* ------------------------------ Actions carte ----------------------------- */
 
 /** Révèle le numéro complet et le CVC (à la demande, jamais stockés en mode Stripe). */
 export async function revealCard(userId: string, cardId: string): Promise<CardSecretDTO> {
-  const card = getCard(userId, cardId);
+  const card = await getCard(userId, cardId);
   if (!card) throw new IssuingError("Carte introuvable.", 404, "card_not_found");
   if (card.status === "canceled") {
     throw new IssuingError(
@@ -738,7 +752,7 @@ export async function revealCard(userId: string, cardId: string): Promise<CardSe
     return deriveDemoCardSecret(card.id, card.expMonth, card.expYear);
   }
 
-  const row = getCardRow(userId, cardId)!;
+  const row = (await getCardRow(userId, cardId))!;
   const remote = await stripe.stripeRetrieveCard(row.provider_card_id, { expandSecrets: true });
   if (!remote.number || !remote.cvc) {
     throw new IssuingError(
@@ -756,7 +770,7 @@ export async function updateCardStatus(
   cardId: string,
   status: "active" | "inactive",
 ): Promise<CardDTO> {
-  const card = getCard(userId, cardId);
+  const card = await getCard(userId, cardId);
   if (!card) throw new IssuingError("Carte introuvable.", 404, "card_not_found");
   if (card.status === "canceled") {
     throw new IssuingError("Cette carte est annulée : son statut ne peut plus être modifié.", 409, "card_canceled");
@@ -764,14 +778,15 @@ export async function updateCardStatus(
   if (card.status === status) return card;
 
   if (getMode() === "demo") {
-    getDb().prepare("UPDATE cards SET status = ?, updated_at = ? WHERE id = ?").run(status, Date.now(), cardId);
-    return getCard(userId, cardId)!;
+    const db = await getDb();
+    await db.prepare("UPDATE cards SET status = ?, updated_at = ? WHERE id = ?").run(status, Date.now(), cardId);
+    return (await getCard(userId, cardId))!;
   }
 
-  const row = getCardRow(userId, cardId)!;
+  const row = (await getCardRow(userId, cardId))!;
   const remote = await stripe.stripeUpdateCard(row.provider_card_id, { status });
-  updateCardRowFromStripe(row.id, remote);
-  return getCard(userId, cardId)!;
+  await updateCardRowFromStripe(row.id, remote);
+  return (await getCard(userId, cardId))!;
 }
 
 export interface CardLimitsUpdate {
@@ -785,7 +800,7 @@ export async function updateCardLimits(
   cardId: string,
   limits: CardLimitsUpdate,
 ): Promise<CardDTO> {
-  const card = getCard(userId, cardId);
+  const card = await getCard(userId, cardId);
   if (!card) throw new IssuingError("Carte introuvable.", 404, "card_not_found");
   if (card.status === "canceled") {
     throw new IssuingError("Cette carte est annulée : ses plafonds ne peuvent plus être modifiés.", 409, "card_canceled");
@@ -795,35 +810,37 @@ export async function updateCardLimits(
   const nextMonthly = limits.limitMonthly !== undefined ? asLimit(limits.limitMonthly) : card.limitMonthly;
 
   if (getMode() === "demo") {
-    getDb()
+    const db = await getDb();
+    await db
       .prepare("UPDATE cards SET limit_per_tx = ?, limit_monthly = ?, updated_at = ? WHERE id = ?")
       .run(nextPerTx, nextMonthly, Date.now(), cardId);
-    return getCard(userId, cardId)!;
+    return (await getCard(userId, cardId))!;
   }
 
-  const row = getCardRow(userId, cardId)!;
+  const row = (await getCardRow(userId, cardId))!;
   const remote = await stripe.stripeUpdateCard(row.provider_card_id, {
     limits: { limitPerTx: nextPerTx, limitMonthly: nextMonthly },
   });
-  updateCardRowFromStripe(row.id, remote);
-  return getCard(userId, cardId)!;
+  await updateCardRowFromStripe(row.id, remote);
+  return (await getCard(userId, cardId))!;
 }
 
 /** Annule définitivement une carte. */
 export async function cancelCard(userId: string, cardId: string): Promise<CardDTO> {
-  const card = getCard(userId, cardId);
+  const card = await getCard(userId, cardId);
   if (!card) throw new IssuingError("Carte introuvable.", 404, "card_not_found");
   if (card.status === "canceled") return card;
 
   if (getMode() === "demo") {
-    getDb().prepare("UPDATE cards SET status = 'canceled', updated_at = ? WHERE id = ?").run(Date.now(), cardId);
-    return getCard(userId, cardId)!;
+    const db = await getDb();
+    await db.prepare("UPDATE cards SET status = 'canceled', updated_at = ? WHERE id = ?").run(Date.now(), cardId);
+    return (await getCard(userId, cardId))!;
   }
 
-  const row = getCardRow(userId, cardId)!;
+  const row = (await getCardRow(userId, cardId))!;
   const remote = await stripe.stripeUpdateCard(row.provider_card_id, { status: "canceled" });
-  updateCardRowFromStripe(row.id, remote);
-  return getCard(userId, cardId)!;
+  await updateCardRowFromStripe(row.id, remote);
+  return (await getCard(userId, cardId))!;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -900,26 +917,28 @@ function rowToDemoTransaction(row: DemoTransactionRow): TransactionDTO {
   };
 }
 
-function getDemoTransaction(txId: string): TransactionDTO {
-  const row = getDb()
+async function getDemoTransaction(txId: string): Promise<TransactionDTO> {
+  const db = await getDb();
+  const row = await db
     .prepare(
       `SELECT t.*, c.label AS card_label, c.last4 AS card_last4
          FROM demo_transactions t
          JOIN cards c ON c.id = t.card_id
         WHERE t.id = ?`,
     )
-    .get(txId) as unknown as DemoTransactionRow | undefined;
+    .get<DemoTransactionRow>(txId);
   if (!row) throw new IssuingError("Transaction introuvable.", 404, "transaction_not_found");
   return rowToDemoTransaction(row);
 }
 
 /** Liste les transactions / autorisations de l'utilisateur, les plus récentes d'abord. */
 export async function listTransactions(userId: string): Promise<TransactionDTO[]> {
-  const holder = getCardholderRow(userId);
+  const holder = await getCardholderRow(userId);
   if (!holder) return [];
 
+  const db = await getDb();
   if (getMode() === "demo") {
-    const rows = getDb()
+    const rows = await db
       .prepare(
         `SELECT t.*, c.label AS card_label, c.last4 AS card_last4
            FROM demo_transactions t
@@ -928,13 +947,13 @@ export async function listTransactions(userId: string): Promise<TransactionDTO[]
           ORDER BY t.created_at DESC
           LIMIT 200`,
       )
-      .all(userId) as unknown as DemoTransactionRow[];
+      .all<DemoTransactionRow>(userId);
     return rows.map(rowToDemoTransaction);
   }
 
-  const localRows = getDb()
+  const localRows = await db
     .prepare("SELECT * FROM cards WHERE user_id = ? AND mode = 'stripe'")
-    .all(userId) as unknown as CardRow[];
+    .all<CardRow>(userId);
   const lookup = new Map<string, CardLookup>(
     localRows.map((row) => [
       row.provider_card_id,
@@ -963,7 +982,7 @@ export async function simulatePayment(
   input: SimulatePaymentInput,
 ): Promise<SimulatePaymentResult> {
   const mode = getMode();
-  const card = getCard(userId, input.cardId);
+  const card = await getCard(userId, input.cardId);
   if (!card) throw new IssuingError("Carte introuvable.", 404, "card_not_found");
 
   if (mode === "stripe_live") {
@@ -989,6 +1008,7 @@ export async function simulatePayment(
 
   /* ------------------------------- Mode démo ------------------------------ */
   if (mode === "demo") {
+    const db = await getDb();
     const now = Date.now();
     const base = {
       userId,
@@ -1002,42 +1022,42 @@ export async function simulatePayment(
     };
 
     if (card.status === "inactive") {
-      const txId = insertDemoTransaction({
+      const txId = await insertDemoTransaction({
         ...base,
         status: "declined",
         declineReason: "Carte gelée",
         createdAt: now,
       });
-      return { transaction: getDemoTransaction(txId), card };
+      return { transaction: await getDemoTransaction(txId), card };
     }
 
     let declinedReason: string | null = null;
     if (card.limitPerTx !== null && amount > card.limitPerTx) {
       declinedReason = "Plafond par paiement dépassé";
     } else if (card.limitMonthly !== null) {
-      const spentRow = getDb()
+      const spentRow = await db
         .prepare(
           `SELECT COALESCE(SUM(amount), 0) AS total
              FROM demo_transactions
             WHERE card_id = ? AND status IN ('captured', 'pending') AND amount > 0 AND created_at >= ?`,
         )
-        .get(card.id, startOfMonthMs()) as unknown as { total: number };
-      if (spentRow.total + amount > card.limitMonthly) {
+        .get<{ total: number }>(card.id, startOfMonthMs());
+      if (Number(spentRow?.total ?? 0) + amount > card.limitMonthly) {
         declinedReason = "Plafond mensuel dépassé";
       }
     }
 
     if (declinedReason) {
-      const txId = insertDemoTransaction({
+      const txId = await insertDemoTransaction({
         ...base,
         status: "declined",
         declineReason: declinedReason,
         createdAt: now,
       });
-      return { transaction: getDemoTransaction(txId), card };
+      return { transaction: await getDemoTransaction(txId), card };
     }
 
-    const txId = insertDemoTransaction({
+    const txId = await insertDemoTransaction({
       ...base,
       status: "captured",
       declineReason: null,
@@ -1047,15 +1067,15 @@ export async function simulatePayment(
     let updatedCard = card;
     if (card.kind === "single_use") {
       // Une carte à usage unique s'annule automatiquement après son premier paiement accepté.
-      getDb().prepare("UPDATE cards SET status = 'canceled', updated_at = ? WHERE id = ?").run(now, card.id);
-      updatedCard = getCard(userId, card.id)!;
+      await db.prepare("UPDATE cards SET status = 'canceled', updated_at = ? WHERE id = ?").run(now, card.id);
+      updatedCard = (await getCard(userId, card.id))!;
     }
 
-    return { transaction: getDemoTransaction(txId), card: updatedCard };
+    return { transaction: await getDemoTransaction(txId), card: updatedCard };
   }
 
   /* --------------------------- Mode test Stripe --------------------------- */
-  const row = getCardRow(userId, card.id)!;
+  const row = (await getCardRow(userId, card.id))!;
   const region = regionForCurrency(card.currency);
   const created = await stripe.stripeCreateTestAuthorization({
     cardId: row.provider_card_id,
@@ -1081,7 +1101,7 @@ export async function simulatePayment(
   } catch {
     // best-effort
   }
-  const updatedCard = getCard(userId, card.id) ?? card;
+  const updatedCard = (await getCard(userId, card.id)) ?? card;
 
   const lookup = new Map<string, CardLookup>([
     [row.provider_card_id, { id: updatedCard.id, label: updatedCard.label, last4: updatedCard.last4, kind: updatedCard.kind }],

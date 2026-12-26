@@ -15,11 +15,12 @@ const schema = z.object({
 export async function POST(req: Request) {
   try {
     assertSameOrigin(req);
-    checkRateLimit(`support:${clientIp(req)}`, 5, 60 * 60 * 1000);
+    await checkRateLimit(`support:${clientIp(req)}`, 5, 60 * 60 * 1000);
     const { email, subject, body } = schema.parse(await readJson(req));
     const user = await getSessionUserUncached();
     const id = crypto.randomUUID();
-    getDb()
+    const db = await getDb();
+    await db
       .prepare(
         `INSERT INTO support_tickets (id, user_id, email, subject, body, status, created_at)
          VALUES (?, ?, ?, ?, ?, 'open', ?)`,

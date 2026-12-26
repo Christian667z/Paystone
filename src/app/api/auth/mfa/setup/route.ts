@@ -10,7 +10,7 @@ export async function POST(req: Request) {
     assertSameOrigin(req);
     const user = await getSessionUserUncached();
     if (!user) throw new ApiError("Authentification requise.", 401);
-    checkRateLimit(`mfa-setup:${user.id}`, 5, 15 * 60 * 1000);
+    await checkRateLimit(`mfa-setup:${user.id}`, 5, 15 * 60 * 1000);
 
     const secret = generateTotpSecret();
     return ok(

@@ -29,9 +29,10 @@ interface KycRow {
 export async function GET(req: Request) {
   try {
     const user = await requireApiUser(req);
-    const row = getDb()
+    const db = await getDb();
+    const row = await db
       .prepare("SELECT id, status, rejection_reason, submitted_at, updated_at FROM kyc_cases WHERE user_id = ? ORDER BY submitted_at DESC LIMIT 1")
-      .get(user.id) as unknown as KycRow | undefined;
+      .get<KycRow>(user.id);
     return Response.json({
       ok: true,
       data: row
@@ -53,17 +54,18 @@ export async function POST(req: Request) {
     assertSameOrigin(req);
     const user = await getSessionUserUncached();
     if (!user) throw new ApiError("Authentification requise.", 401);
-    checkRateLimit(`kyc:${user.id}`, 3, 24 * 60 * 60 * 1000);
+    await checkRateLimit(`kyc:${user.id}`, 3, 24 * 60 * 60 * 1000);
     const input = schema.parse(await readJson(req));
     const now = Date.now();
     const id = crypto.randomUUID();
-    getDb()
+    const db = await getDb();
+    await db
       .prepare(
         `INSERT INTO kyc_cases (id, user_id, status, payload_enc, submitted_at, updated_at)
          VALUES (?, ?, 'pending_review', ?, ?, ?)`,
       )
-      .run(id, user.id, encryptText(JSON.stringify(input)), now, now);
-    recordAudit({
+      .run(id, user.id, await encryptText(JSON.stringify(input)), now, now);
+    await recordAudit({
       actorUserId: user.id,
       action: "kyc.submitted",
       targetType: "kyc_case",

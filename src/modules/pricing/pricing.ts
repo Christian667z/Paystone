@@ -34,26 +34,27 @@ function toDto(row: FeeRow): FeeConfigDTO {
 }
 
 /** Aucun prix n'est inventé : un tarif non configuré vaut 0 et doit être défini par l'administration. */
-export function getFeeConfig(code: string): FeeConfigDTO {
-  const row = getDb().prepare("SELECT * FROM fee_config WHERE code = ? AND active = 1").get(code) as unknown as
-    | FeeRow
-    | undefined;
+export async function getFeeConfig(code: string): Promise<FeeConfigDTO> {
+  const db = await getDb();
+  const row = await db.prepare("SELECT * FROM fee_config WHERE code = ? AND active = 1").get<FeeRow>(code);
   return row
     ? toDto(row)
     : { code, label: code, amountMinor: 0, percentBps: 0, currency: "USD", active: false, updatedAt: "" };
 }
 
-export function listFeeConfigs(): FeeConfigDTO[] {
-  const rows = getDb().prepare("SELECT * FROM fee_config ORDER BY code").all() as unknown as FeeRow[];
+export async function listFeeConfigs(): Promise<FeeConfigDTO[]> {
+  const db = await getDb();
+  const rows = await db.prepare("SELECT * FROM fee_config ORDER BY code").all<FeeRow>();
   return rows.map(toDto);
 }
 
-export function setFeeConfig(
+export async function setFeeConfig(
   input: { code: string; label: string; amountMinor: number; percentBps: number; currency: string },
   adminId: string,
-): FeeConfigDTO {
+): Promise<FeeConfigDTO> {
   const now = Date.now();
-  getDb()
+  const db = await getDb();
+  await db
     .prepare(
       `INSERT INTO fee_config (code, label, amount_minor, percent_bps, currency, active, updated_by, updated_at)
        VALUES (?, ?, ?, ?, ?, 1, ?, ?)
@@ -63,7 +64,7 @@ export function setFeeConfig(
          active = 1, updated_by = excluded.updated_by, updated_at = excluded.updated_at`,
     )
     .run(input.code, input.label, input.amountMinor, input.percentBps, input.currency.toUpperCase(), adminId, now);
-  recordAudit({
+  await recordAudit({
     actorUserId: adminId,
     action: "fee.updated",
     targetType: "fee_config",
@@ -73,8 +74,8 @@ export function setFeeConfig(
   return getFeeConfig(input.code);
 }
 
-export function computeFee(code: string, amountMinor: number): { feeMinor: number; config: FeeConfigDTO } {
-  const config = getFeeConfig(code);
+export async function computeFee(code: string, amountMinor: number): Promise<{ feeMinor: number; config: FeeConfigDTO }> {
+  const config = await getFeeConfig(code);
   const feeMinor = config.amountMinor + Math.floor((amountMinor * config.percentBps) / 10_000);
   return { feeMinor, config };
 }

@@ -8,7 +8,7 @@ export async function POST(req: Request) {
   try {
     const user = await requireApiUser(req);
     const ip = clientIp(req);
-    checkRateLimit(`cardholder:${user.id}`, 5, 60 * 60 * 1000);
+    await checkRateLimit(`cardholder:${user.id}`, 5, 60 * 60 * 1000);
     const data = cardholderSchema.parse(await readJson(req));
     const [year, month, day] = data.dob.split("-").map(Number);
 
@@ -35,7 +35,7 @@ export async function POST(req: Request) {
       { ip, userAgent },
     );
 
-    recordAudit({
+    await recordAudit({
       actorUserId: user.id,
       action: "cardholder.created",
       targetType: "cardholder",

@@ -1,9 +1,9 @@
 import crypto from "node:crypto";
 import { getDb, withTransaction } from "@/lib/db";
-import { getUserWalletByCurrency } from "@/modules/wallet/wallet";
 import { recordAudit } from "@/lib/security/audit";
 import { postFxConversion } from "@/modules/ledger/ledger";
 import { computeFee } from "@/modules/pricing/pricing";
+import { getUserWalletByCurrency } from "@/modules/wallet/wallet";
 
 const QUOTE_TTL_MS = 15 * 60 * 1000;
 const MICRO = 1_000_000;
@@ -57,8 +57,6 @@ interface FxRateRow {
 interface FxQuoteRow {
   id: string;
   user_id: string;
-  base_currency: string;
-  quote_currency: string;
   amount_in_minor: number;
   amount_out_minor: number;
   rate_micro: number;
@@ -102,21 +100,22 @@ function quoteToDto(row: FxQuoteRow): FxQuoteDTO {
 }
 
 /** Aucun taux n'est inventé : en l'absence de configuration administrative, la conversion est refusée. */
-export function getActiveFxRate(): FxRateDTO | null {
-  const row = getDb()
+export async function getActiveFxRate(): Promise<FxRateDTO | null> {
+  const db = await getDb();
+  const row = await db
     .prepare(
       `SELECT * FROM fx_rates
         WHERE active = 1 AND base_currency = 'HTG' AND quote_currency = 'USD'
         ORDER BY created_at DESC LIMIT 1`,
     )
-    .get() as unknown as FxRateRow | undefined;
+    .get<FxRateRow>();
   return row ? rateToDto(row) : null;
 }
 
-export function setActiveFxRate(
+export async function setActiveFxRate(
   input: { rateMicro: number; source: string; marginBps: number },
   adminId: string,
-): FxRateDTO {
+): Promise<FxRateDTO> {
   if (!Number.isSafeInteger(input.rateMicro) || input.rateMicro <= 0) {
     throw new FxError("Le taux doit être un entier positif en micro-unités.", "invalid_rate");
   }
@@ -127,30 +126,32 @@ export function setActiveFxRate(
 
   const now = Date.now();
   const id = crypto.randomUUID();
-  withTransaction((db) => {
-    db.prepare("UPDATE fx_rates SET active = 0 WHERE base_currency = 'HTG' AND quote_currency = 'USD'").run();
-    db.prepare(
-      `INSERT INTO fx_rates (id, base_currency, quote_currency, rate_micro, source, margin_bps, active, created_by, created_at)
-       VALUES (?, 'HTG', 'USD', ?, ?, ?, 1, ?, ?)`,
-    ).run(id, input.rateMicro, input.source.trim(), input.marginBps, adminId, now);
+  await withTransaction(async (db) => {
+    await db.prepare("UPDATE fx_rates SET active = 0 WHERE base_currency = 'HTG' AND quote_currency = 'USD'").run();
+    await db
+      .prepare(
+        `INSERT INTO fx_rates (id, base_currency, quote_currency, rate_micro, source, margin_bps, active, created_by, created_at)
+         VALUES (?, 'HTG', 'USD', ?, ?, ?, 1, ?, ?)`,
+      )
+      .run(id, input.rateMicro, input.source.trim(), input.marginBps, adminId, now);
   });
 
-  recordAudit({
+  await recordAudit({
     actorUserId: adminId,
     action: "fx.rate.updated",
     targetType: "fx_rate",
     targetId: id,
     metadata: { rateMicro: input.rateMicro, source: input.source.trim(), marginBps: input.marginBps },
   });
-  return getActiveFxRate()!;
+  return (await getActiveFxRate())!;
 }
 
 /** Fige un devis HTG → USD valable 15 minutes : le client connaît le montant exact avant confirmation. */
-export function createFxQuote(userId: string, amountInMinor: number): FxQuoteDTO {
+export async function createFxQuote(userId: string, amountInMinor: number): Promise<FxQuoteDTO> {
   if (!Number.isSafeInteger(amountInMinor) || amountInMinor <= 0) {
     throw new FxError("Le montant HTG doit être un entier positif en centimes.", "invalid_amount");
   }
-  const rate = getActiveFxRate();
+  const rate = await getActiveFxRate();
   if (!rate) {
     throw new FxError(
       "Aucun taux de change HTG/USD n'est configuré par l'administration : conversion indisponible.",
@@ -158,7 +159,7 @@ export function createFxQuote(userId: string, amountInMinor: number): FxQuoteDTO
       503,
     );
   }
-  const { feeMinor } = computeFee("FX_CONVERSION", amountInMinor);
+  const { feeMinor } = await computeFee("FX_CONVERSION", amountInMinor);
   const netHtgMinor = amountInMinor - feeMinor;
   if (netHtgMinor <= 0) throw new FxError("Le montant est inférieur aux frais de conversion.", "amount_below_fee");
 
@@ -169,7 +170,8 @@ export function createFxQuote(userId: string, amountInMinor: number): FxQuoteDTO
 
   const now = Date.now();
   const id = crypto.randomUUID();
-  getDb()
+  const db = await getDb();
+  await db
     .prepare(
       `INSERT INTO fx_quotes
          (id, user_id, base_currency, quote_currency, amount_in_minor, amount_out_minor,
@@ -188,35 +190,37 @@ export function createFxQuote(userId: string, amountInMinor: number): FxQuoteDTO
       now + QUOTE_TTL_MS,
       now,
     );
-  recordAudit({
+  await recordAudit({
     actorUserId: userId,
     action: "fx.quote.created",
     targetType: "fx_quote",
     targetId: id,
     metadata: { amountInMinor, amountOutMinor, rateMicro: effectiveRateMicro, feeMinor },
   });
-  return getFxQuote(userId, id)!;
+  return (await getFxQuote(userId, id))!;
 }
 
-export function getFxQuote(userId: string, quoteId: string): FxQuoteDTO | null {
-  const row = getDb().prepare("SELECT * FROM fx_quotes WHERE id = ? AND user_id = ?").get(quoteId, userId) as unknown as
-    | FxQuoteRow
-    | undefined;
+export async function getFxQuote(userId: string, quoteId: string): Promise<FxQuoteDTO | null> {
+  const db = await getDb();
+  const row = await db.prepare("SELECT * FROM fx_quotes WHERE id = ? AND user_id = ?").get<FxQuoteRow>(quoteId, userId);
   return row ? quoteToDto(row) : null;
 }
 
 /** Exécute un devis : écritures atomiques dans le ledger et mise à jour des soldes. */
-export function executeFxQuote(userId: string, quoteId: string): { transactionId: string; quote: FxQuoteDTO } {
-  const quote = getFxQuote(userId, quoteId);
+export async function executeFxQuote(
+  userId: string,
+  quoteId: string,
+): Promise<{ transactionId: string; quote: FxQuoteDTO }> {
+  const quote = await getFxQuote(userId, quoteId);
   if (!quote) throw new FxError("Devis introuvable.", "quote_not_found", 404);
   if (new Date(quote.expiresAt).getTime() < Date.now()) {
     throw new FxError("Ce devis a expiré : demandez un nouveau taux.", "quote_expired");
   }
   if (quote.accepted) throw new FxError("Ce devis a déjà été utilisé.", "quote_already_used", 409);
 
-  const htg = getUserWalletByCurrency(userId, "HTG");
-  const usd = getUserWalletByCurrency(userId, "USD");
-  const result = postFxConversion({
+  const htg = await getUserWalletByCurrency(userId, "HTG");
+  const usd = await getUserWalletByCurrency(userId, "USD");
+  const result = await postFxConversion({
     quoteId: quote.id,
     userId,
     fromWalletId: htg.id,
@@ -228,12 +232,12 @@ export function executeFxQuote(userId: string, quoteId: string): { transactionId
     marginBps: quote.marginBps,
     feeMinor: quote.feeMinor,
   });
-  recordAudit({
+  await recordAudit({
     actorUserId: userId,
     action: "ledger.posted",
     targetType: "financial_transaction",
     targetId: result.transactionId,
     metadata: { type: "FX_CONVERSION", quoteId: quote.id },
   });
-  return { transactionId: result.transactionId, quote: getFxQuote(userId, quoteId)! };
+  return { transactionId: result.transactionId, quote: (await getFxQuote(userId, quoteId))! };
 }

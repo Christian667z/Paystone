@@ -16,21 +16,21 @@ export async function PATCH(req: Request, { params }: RouteContext) {
     const { id } = await params;
     const data = updateCardSchema.parse(await readJson(req));
 
-    const existing = getCard(user.id, id);
+    const existing = await getCard(user.id, id);
     if (!existing) throw new IssuingError("Carte introuvable.", 404, "card_not_found");
-    checkRateLimit(`card-update:${user.id}`, 60, 15 * 60 * 1000);
+    await checkRateLimit(`card-update:${user.id}`, 60, 15 * 60 * 1000);
 
     let card = existing;
     if (data.status) {
       card = await updateCardStatus(user.id, id, data.status);
-      notify({
+      await notify({
         userId: user.id,
         type: data.status === "inactive" ? "card.frozen" : "card.reactivated",
         title: data.status === "inactive" ? "Carte gelée" : "Carte réactivée",
         body: `La carte « ${card.label} » (•••• ${card.last4}) ${data.status === "inactive" ? "est gelée" : "est de nouveau active"}.`,
         metadata: { cardId: id },
       });
-      recordAudit({
+      await recordAudit({
         actorUserId: user.id,
         action: "card.status_changed",
         targetType: "card",
@@ -45,7 +45,7 @@ export async function PATCH(req: Request, { params }: RouteContext) {
         ...(data.limitPerTx !== undefined ? { limitPerTx: data.limitPerTx } : {}),
         ...(data.limitMonthly !== undefined ? { limitMonthly: data.limitMonthly } : {}),
       });
-      recordAudit({
+      await recordAudit({
         actorUserId: user.id,
         action: "card.limits_updated",
         targetType: "card",
@@ -67,14 +67,14 @@ export async function DELETE(req: Request, { params }: RouteContext) {
     const user = await requireApiUser(req);
     const { id } = await params;
     const card = await cancelCard(user.id, id);
-    notify({
+    await notify({
       userId: user.id,
       type: "card.canceled",
       title: "Carte annulée",
       body: `La carte « ${card.label} » a été annulée définitivement.`,
       metadata: { cardId: id },
     });
-    recordAudit({
+    await recordAudit({
       actorUserId: user.id,
       action: "card.canceled",
       targetType: "card",

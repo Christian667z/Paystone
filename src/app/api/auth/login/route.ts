@@ -14,7 +14,7 @@ export async function POST(req: Request) {
 
     const user = await authenticate(email, password, { ip, userAgent });
     await createSession(user.id, { ip, userAgent });
-    recordAudit({
+    await recordAudit({
       actorUserId: user.id,
       action: "auth.login.success",
       targetType: "user",

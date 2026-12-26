@@ -10,14 +10,14 @@ import { FredaPayIssuer } from "@/modules/cards/providers/freda-pay";
 export const metadata: Metadata = { title: "Statut des services" };
 export const dynamic = "force-dynamic";
 
-export default function StatutPage() {
+export default async function StatutPage() {
   let dbOk = false;
   let reconciled = false;
   let mismatchCount = 0;
   try {
-    getDb().prepare("SELECT 1 AS ok").get();
+    (await getDb()).prepare("SELECT 1 AS ok").get();
     dbOk = true;
-    const report = reconcileLedger();
+    const report = await reconcileLedger();
     reconciled = report.ok;
     mismatchCount = report.mismatches.length;
   } catch {
@@ -25,7 +25,7 @@ export default function StatutPage() {
   }
 
   const mode = getMode();
-  const rate = getActiveFxRate();
+  const rate = await getActiveFxRate();
   const moncash = getPaymentProvider("moncash").configured;
   const natcash = getPaymentProvider("natcash").configured;
   const freda = new FredaPayIssuer().configured;

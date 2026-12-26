@@ -20,8 +20,8 @@ export default async function NotificationsPage() {
         </p>
       </div>
       <NotificationCenter
-        initial={listNotifications(user.id)}
-        preferences={getNotificationPreferences(user.id)}
+        initial={await listNotifications(user.id)}
+        preferences={await getNotificationPreferences(user.id)}
       />
     </div>
   );

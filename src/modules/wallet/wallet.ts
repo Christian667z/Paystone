@@ -29,25 +29,27 @@ function toDto(row: WalletRow): WalletDTO {
   };
 }
 
-export function getUserWallets(userId: string): WalletDTO[] {
-  ensureUserWallets(userId);
-  const rows = getDb()
+export async function getUserWallets(userId: string): Promise<WalletDTO[]> {
+  await ensureUserWallets(userId);
+  const db = await getDb();
+  const rows = await db
     .prepare(
       `SELECT id, currency, available_balance, reserved_balance, status, created_at
          FROM wallets WHERE user_id = ? AND owner_type = 'user' ORDER BY currency`,
     )
-    .all(userId) as unknown as WalletRow[];
+    .all<WalletRow>(userId);
   return rows.map(toDto);
 }
 
-export function getUserWalletByCurrency(userId: string, currency: string): WalletDTO {
-  ensureUserWallets(userId);
-  const row = getDb()
+export async function getUserWalletByCurrency(userId: string, currency: string): Promise<WalletDTO> {
+  await ensureUserWallets(userId);
+  const db = await getDb();
+  const row = await db
     .prepare(
       `SELECT id, currency, available_balance, reserved_balance, status, created_at
          FROM wallets WHERE user_id = ? AND owner_type = 'user' AND currency = ?`,
     )
-    .get(userId, currency.toUpperCase()) as unknown as WalletRow | undefined;
+    .get<WalletRow>(userId, currency.toUpperCase());
   if (!row) throw new Error(`Portefeuille ${currency} introuvable.`);
   return toDto(row);
 }

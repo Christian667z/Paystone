@@ -13,12 +13,12 @@ export async function POST(req: Request) {
     assertSameOrigin(req);
     const ip = clientIp(req);
     const userAgent = req.headers.get("user-agent")?.trim() || "Paystone";
-    checkRateLimit(`register:${ip}`, 5, 60 * 60 * 1000);
+    await checkRateLimit(`register:${ip}`, 5, 60 * 60 * 1000);
 
     const { name, email, password } = registerSchema.parse(await readJson(req));
-    const db = getDb();
+    const db = await getDb();
 
-    const existing = db.prepare("SELECT id FROM users WHERE email = ?").get(email);
+    const existing = await db.prepare("SELECT id FROM users WHERE email = ?").get(email);
     if (existing) {
       throw new ApiError("Un compte existe déjà avec cette adresse e-mail.", 409, {
         email: "Un compte existe déjà avec cette adresse e-mail.",
@@ -30,15 +30,15 @@ export async function POST(req: Request) {
     const passwordHash = await hashPassword(password);
 
     try {
-      withTransaction(() => {
-        db.prepare("INSERT INTO users (id, email, name, password_hash, created_at) VALUES (?, ?, ?, ?, ?)").run(
+      await withTransaction(async () => {
+        await db.prepare("INSERT INTO users (id, email, name, password_hash, created_at) VALUES (?, ?, ?, ?, ?)").run(
           id,
           email,
           name,
           passwordHash,
           now,
         );
-        ensureUserWallets(id);
+        await ensureUserWallets(id);
       });
     } catch (error) {
       if (/unique/i.test(String((error as Error).message))) {
@@ -50,7 +50,7 @@ export async function POST(req: Request) {
     }
 
     await createSession(id, { ip, userAgent });
-    recordAudit({ actorUserId: id, action: "auth.register", targetType: "user", targetId: id, ip, userAgent });
+    await recordAudit({ actorUserId: id, action: "auth.register", targetType: "user", targetId: id, ip, userAgent });
 
     const user: UserDTO = {
       id,

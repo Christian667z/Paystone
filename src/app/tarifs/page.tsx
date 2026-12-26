@@ -8,9 +8,9 @@ import { listFeeConfigs } from "@/modules/pricing/pricing";
 export const metadata: Metadata = { title: "Tarification transparente" };
 export const dynamic = "force-dynamic";
 
-export default function TarifsPage() {
-  const fees = listFeeConfigs();
-  const rate = getActiveFxRate();
+export default async function TarifsPage() {
+  const fees = await listFeeConfigs();
+  const rate = await getActiveFxRate();
 
   return (
     <PublicShell eyebrow="Transparence" title="Tarification">

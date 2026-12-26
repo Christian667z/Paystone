@@ -30,7 +30,7 @@ export default async function AdminPage() {
     );
   }
 
-  const data = getAdminOverview();
+  const data = await getAdminOverview();
 
   return (
     <div className="min-h-screen bg-night-deep text-ivory">

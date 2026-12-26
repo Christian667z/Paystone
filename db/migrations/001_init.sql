@@ -8,13 +8,13 @@ CREATE TABLE IF NOT EXISTS users (
   name TEXT NOT NULL,
   password_hash TEXT NOT NULL,
   role TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin')),
-  email_verified_at TIMESTAMPTZ,
+  email_verified_at BIGINT,
   mfa_enabled BOOLEAN NOT NULL DEFAULT FALSE,
   mfa_secret_enc TEXT,
   status TEXT NOT NULL DEFAULT 'active',
   failed_login_count INTEGER NOT NULL DEFAULT 0,
-  locked_until TIMESTAMPTZ,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  locked_until BIGINT,
+  created_at BIGINT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS sessions (
@@ -22,10 +22,10 @@ CREATE TABLE IF NOT EXISTS sessions (
   user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   ip_hash TEXT,
   user_agent TEXT,
-  expires_at TIMESTAMPTZ NOT NULL,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  last_seen_at TIMESTAMPTZ,
-  revoked_at TIMESTAMPTZ
+  expires_at BIGINT NOT NULL,
+  created_at BIGINT NOT NULL,
+  last_seen_at BIGINT,
+  revoked_at BIGINT
 );
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
 
@@ -38,8 +38,8 @@ CREATE TABLE IF NOT EXISTS wallets (
   available_balance BIGINT NOT NULL DEFAULT 0,
   reserved_balance BIGINT NOT NULL DEFAULT 0 CHECK (reserved_balance >= 0),
   status TEXT NOT NULL DEFAULT 'active',
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  created_at BIGINT NOT NULL,
+  updated_at BIGINT NOT NULL,
   UNIQUE (user_id, currency),
   CONSTRAINT chk_user_wallet_non_negative CHECK (owner_type = 'system' OR available_balance >= 0)
 );
@@ -58,7 +58,7 @@ CREATE TABLE IF NOT EXISTS financial_transactions (
   provider TEXT,
   provider_ref TEXT,
   metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at BIGINT NOT NULL
 );
 
 -- Écritures immuables : une transaction = exactement 2 jambes (DEBIT/CREDIT).
@@ -70,7 +70,7 @@ CREATE TABLE IF NOT EXISTS ledger_entries (
   amount_minor BIGINT NOT NULL CHECK (amount_minor > 0),
   currency TEXT NOT NULL,
   balance_after BIGINT NOT NULL,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  created_at BIGINT NOT NULL,
   UNIQUE (transaction_id, wallet_id, direction)
 );
 CREATE INDEX IF NOT EXISTS idx_ledger_wallet ON ledger_entries(wallet_id, created_at DESC);
@@ -93,7 +93,7 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   ip_hash TEXT,
   user_agent TEXT,
   metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at BIGINT NOT NULL
 );
 DROP TRIGGER IF EXISTS trg_audit_no_update ON audit_logs;
 CREATE TRIGGER trg_audit_no_update BEFORE UPDATE ON audit_logs FOR EACH ROW EXECUTE FUNCTION forbid_ledger_mutation();
@@ -109,7 +109,7 @@ CREATE TABLE IF NOT EXISTS fx_rates (
   margin_bps INTEGER NOT NULL DEFAULT 0 CHECK (margin_bps >= 0),
   active BOOLEAN NOT NULL DEFAULT TRUE,
   created_by UUID REFERENCES users(id),
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at BIGINT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS fx_quotes (
@@ -123,9 +123,9 @@ CREATE TABLE IF NOT EXISTS fx_quotes (
   source TEXT NOT NULL,
   margin_bps INTEGER NOT NULL,
   fee_minor BIGINT NOT NULL DEFAULT 0,
-  expires_at TIMESTAMPTZ NOT NULL,
+  expires_at BIGINT NOT NULL,
   accepted_transaction_id UUID,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at BIGINT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS fee_config (
@@ -136,7 +136,7 @@ CREATE TABLE IF NOT EXISTS fee_config (
   currency TEXT NOT NULL,
   active BOOLEAN NOT NULL DEFAULT TRUE,
   updated_by UUID REFERENCES users(id),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  updated_at BIGINT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS deposit_requests (
@@ -148,9 +148,9 @@ CREATE TABLE IF NOT EXISTS deposit_requests (
   status TEXT NOT NULL,
   provider_ref TEXT,
   idempotency_key TEXT NOT NULL UNIQUE,
-  expires_at TIMESTAMPTZ NOT NULL,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  expires_at BIGINT NOT NULL,
+  created_at BIGINT NOT NULL,
+  updated_at BIGINT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS webhook_events (
@@ -159,7 +159,7 @@ CREATE TABLE IF NOT EXISTS webhook_events (
   event_id TEXT NOT NULL,
   status TEXT NOT NULL,
   error TEXT,
-  received_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  received_at BIGINT NOT NULL,
   UNIQUE (provider, event_id)
 );
 
@@ -178,8 +178,8 @@ CREATE TABLE IF NOT EXISTS notifications (
   title TEXT NOT NULL,
   body TEXT NOT NULL,
   metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
-  read_at TIMESTAMPTZ,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  read_at BIGINT,
+  created_at BIGINT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, created_at DESC);
 
@@ -189,7 +189,7 @@ CREATE TABLE IF NOT EXISTS notification_preferences (
   security BOOLEAN NOT NULL DEFAULT TRUE,
   low_balance BOOLEAN NOT NULL DEFAULT TRUE,
   low_balance_threshold_minor BIGINT NOT NULL DEFAULT 1000,
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  updated_at BIGINT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS kyc_cases (
@@ -199,8 +199,8 @@ CREATE TABLE IF NOT EXISTS kyc_cases (
   payload_enc TEXT NOT NULL,
   rejection_reason TEXT,
   reviewed_by UUID REFERENCES users(id),
-  submitted_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  submitted_at BIGINT NOT NULL,
+  updated_at BIGINT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS support_tickets (
@@ -210,5 +210,5 @@ CREATE TABLE IF NOT EXISTS support_tickets (
   subject TEXT NOT NULL,
   body TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'open',
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at BIGINT NOT NULL
 );

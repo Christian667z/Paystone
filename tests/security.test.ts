@@ -15,8 +15,8 @@ describe("Limitation de débit", () => {
   it("autorise N requêtes puis lève RateLimitError", async () => {
     const { checkRateLimit, RateLimitError } = await import("@/lib/security/rate-limit");
     const key = `test-window-${Date.now()}`;
-    for (let i = 0; i < 3; i++) expect(() => checkRateLimit(key, 3, 60_000)).not.toThrow();
-    expect(() => checkRateLimit(key, 3, 60_000)).toThrow(RateLimitError);
+    for (let i = 0; i < 3; i++) await expect(checkRateLimit(key, 3, 60_000)).resolves.toBeUndefined();
+    await expect(checkRateLimit(key, 3, 60_000)).rejects.toThrow(RateLimitError);
   });
 });
 
@@ -24,13 +24,14 @@ describe("Secrets de carte de démonstration", () => {
   it("dérive un numéro valide (Luhn) et stable sans stocker PAN/CVC en base", async () => {
     const { deriveDemoCardSecret, isValidLuhn } = await import("@/lib/issuing/service");
     const { getDb } = await import("@/lib/db");
-    const first = deriveDemoCardSecret("card-123", 12, 2029);
-    const second = deriveDemoCardSecret("card-123", 12, 2029);
+    const first = await deriveDemoCardSecret("card-123", 12, 2029);
+    const second = await deriveDemoCardSecret("card-123", 12, 2029);
     expect(first).toEqual(second);
     expect(first.number).toHaveLength(16);
     expect(isValidLuhn(first.number)).toBe(true);
     expect(first.cvc).toMatch(/^\d{3}$/);
-    expect(getDb().prepare("SELECT name FROM sqlite_master WHERE name = 'demo_card_secrets'").get()).toBeUndefined();
+    const db = await getDb();
+    expect(await db.prepare("SELECT name FROM sqlite_master WHERE name = 'demo_card_secrets'").get()).toBeUndefined();
   });
 });
 
@@ -44,7 +45,7 @@ describe("Authentification et RBAC", () => {
     expect(await verifyPassword("autre", a)).toBe(false);
   });
 
-  it("verrouille le compte après trop d'échecs et ne révèle pas l'existence d'un e-mail", async () => {
+  it("verrouille le compte après trop d'échecs", async () => {
     const { authenticate } = await import("@/lib/auth");
     const { getDb } = await import("@/lib/db");
     await expect(authenticate("inconnu@paystone.local", "wrongpass", { ip: "10.0.0.1", userAgent: "vitest" })).rejects.toThrow(
@@ -55,10 +56,9 @@ describe("Authentification et RBAC", () => {
         /incorrect/,
       );
     }
-    const row = getDb().prepare("SELECT locked_until FROM users WHERE id = ?").get(USER_ID) as {
-      locked_until: number | null;
-    };
-    expect(row.locked_until).not.toBeNull();
+    const db = await getDb();
+    const row = await db.prepare("SELECT locked_until FROM users WHERE id = ?").get<{ locked_until: number | null }>(USER_ID);
+    expect(row?.locked_until).not.toBeNull();
     await expect(authenticate("test@paystone.local", "motdepasse123", { ip: "10.0.0.3", userAgent: "vitest" })).rejects.toThrow(
       /verrouillé/,
     );

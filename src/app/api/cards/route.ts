@@ -10,10 +10,10 @@ export async function POST(req: Request) {
     if (process.env.PAYSTONE_REQUIRE_EMAIL_VERIFICATION === "1" && !user.emailVerifiedAt) {
       throw new ApiError("Vérifiez votre adresse e-mail avant d'émettre une carte.", 403);
     }
-    checkRateLimit(`card-create:${user.id}`, 20, 60 * 60 * 1000);
+    await checkRateLimit(`card-create:${user.id}`, 20, 60 * 60 * 1000);
     const input = createCardSchema.parse(await readJson(req));
     const card = await createCard(user.id, input);
-    recordAudit({
+    await recordAudit({
       actorUserId: user.id,
       action: "card.created",
       targetType: "card",

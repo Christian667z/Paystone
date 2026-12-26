@@ -17,7 +17,7 @@ export async function GET(req: Request) {
   try {
     const user = await requireApiUser(req);
     return Response.json(
-      { ok: true, data: { deposits: listDepositRequests(user.id) } },
+      { ok: true, data: { deposits: await listDepositRequests(user.id) } },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {
@@ -28,8 +28,8 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const user = await requireApiUser(req);
-    assertMfaIfEnabled(user, req.headers.get("x-mfa-code") ?? undefined);
-    checkRateLimit(`deposit:${user.id}`, 10, 15 * 60 * 1000);
+    await assertMfaIfEnabled(user, req.headers.get("x-mfa-code") ?? undefined);
+    await checkRateLimit(`deposit:${user.id}`, 10, 15 * 60 * 1000);
     const input = schema.parse(await readJson(req));
     const deposit = await requestDeposit({
       userId: user.id,
@@ -38,7 +38,7 @@ export async function POST(req: Request) {
       idempotencyKey: input.idempotencyKey,
       phone: input.phone,
     });
-    recordAudit({
+    await recordAudit({
       actorUserId: user.id,
       action: "deposit.requested",
       targetType: "deposit_request",

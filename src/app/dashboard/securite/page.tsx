@@ -11,7 +11,8 @@ export default async function SecurityPage() {
   const user = await getSessionUser();
   if (!user) redirect("/connexion");
 
-  const rows = getDb()
+  const db = await getDb();
+  const rows = await db
     .prepare(
       `SELECT id, action, user_agent, created_at
          FROM audit_logs

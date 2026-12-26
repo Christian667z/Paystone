@@ -11,9 +11,10 @@ export const dynamic = "force-dynamic";
 export default async function KycPage() {
   const user = await getSessionUser();
   if (!user) redirect("/connexion");
-  getUserWallets(user.id);
+  await getUserWallets(user.id);
 
-  const row = getDb()
+  const db = await getDb();
+  const row = await db
     .prepare("SELECT id, status, rejection_reason, submitted_at, updated_at FROM kyc_cases WHERE user_id = ? ORDER BY submitted_at DESC LIMIT 1")
     .get(user.id) as unknown as
     | { id: string; status: string; rejection_reason: string | null; submitted_at: number; updated_at: number }

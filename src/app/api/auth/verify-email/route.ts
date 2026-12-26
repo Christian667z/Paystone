@@ -10,11 +10,11 @@ const schema = z.object({ token: z.string().min(16).max(128) });
 export async function POST(req: Request) {
   try {
     assertSameOrigin(req);
-    checkRateLimit(`verify-email-consume:${clientIp(req)}`, 20, 15 * 60 * 1000);
+    await checkRateLimit(`verify-email-consume:${clientIp(req)}`, 20, 15 * 60 * 1000);
     const { token } = schema.parse(await readJson(req));
-    const userId = consumeEmailVerificationToken(token);
+    const userId = await consumeEmailVerificationToken(token);
     if (!userId) throw new ApiError("Jeton de vérification invalide ou expiré.", 400);
-    recordAudit({
+    await recordAudit({
       actorUserId: userId,
       action: "auth.email_verification",
       targetType: "user",

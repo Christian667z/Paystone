@@ -8,7 +8,7 @@ import { simulateSchema } from "@/lib/validation";
 export async function POST(req: Request) {
   try {
     const user = await requireApiUser(req);
-    checkRateLimit(`simulate:${user.id}`, 30, 15 * 60 * 1000);
+    await checkRateLimit(`simulate:${user.id}`, 30, 15 * 60 * 1000);
     const data = simulateSchema.parse(await readJson(req));
 
     const result = await simulatePayment(user.id, {
@@ -20,14 +20,14 @@ export async function POST(req: Request) {
     });
 
     const accepted = result.transaction.status === "captured" || result.transaction.status === "pending";
-    notify({
+    await notify({
       userId: user.id,
       type: accepted ? "payment.accepted" : "payment.declined",
       title: accepted ? "Paiement accepté" : "Paiement refusé",
       body: `${result.transaction.merchant} · ${(result.transaction.amount / 100).toFixed(2)} ${result.transaction.currency.toUpperCase()}${result.transaction.declineReason ? ` · ${result.transaction.declineReason}` : ""}`,
       metadata: { cardId: data.cardId, transactionId: result.transaction.id },
     });
-    recordAudit({
+    await recordAudit({
       actorUserId: user.id,
       action: "payment.simulated",
       targetType: "card",

@@ -14,20 +14,20 @@ export async function POST(req: Request) {
     assertSameOrigin(req);
     const user = await getSessionUserUncached();
     if (!user) throw new ApiError("Authentification requise.", 401);
-    checkRateLimit(`mfa-disable:${user.id}`, 8, 15 * 60 * 1000);
+    await checkRateLimit(`mfa-disable:${user.id}`, 8, 15 * 60 * 1000);
     const { code } = schema.parse(await readJson(req));
-    const secret = getMfaSecret(user.id);
+    const secret = await getMfaSecret(user.id);
     if (!secret || !verifyTotp(secret, code)) throw new ApiError("Code de vérification invalide.", 422);
 
-    setMfaSecret(user.id, null, false);
-    notify({
+    await setMfaSecret(user.id, null, false);
+    await notify({
       userId: user.id,
       type: "mfa.disabled",
       title: "Authentification à deux facteurs désactivée",
       body: "Les opérations sensibles ne nécessitent plus de code TOTP.",
       metadata: { event: "mfa_disabled" },
     });
-    recordAudit({
+    await recordAudit({
       actorUserId: user.id,
       action: "auth.mfa.disabled",
       targetType: "user",

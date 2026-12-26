@@ -19,12 +19,14 @@ export default async function WalletPage() {
   const user = await getSessionUser();
   if (!user) redirect("/connexion");
 
-  const wallets = getUserWallets(user.id);
-  const rate = getActiveFxRate();
-  const fees = listFeeConfigs();
-  const deposits = listDepositRequests(user.id);
-  const entries = wallets
-    .flatMap((w) => listWalletEntries(w.id, 20).map((e) => ({ ...e, walletCurrency: w.currency })))
+  const wallets = await getUserWallets(user.id);
+  const [rate, fees, deposits, perWallet] = await Promise.all([
+    getActiveFxRate(),
+    listFeeConfigs(),
+    listDepositRequests(user.id),
+    Promise.all(wallets.map((w) => listWalletEntries(w.id, 20).then((rows) => rows.map((e) => ({ ...e, walletCurrency: w.currency }))))),
+  ]);
+  const entries = perWallet.flat()
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
     .slice(0, 30);
 

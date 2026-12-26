@@ -14,19 +14,19 @@ export async function POST(req: Request) {
     assertSameOrigin(req);
     const user = await getSessionUserUncached();
     if (!user) throw new ApiError("Authentification requise.", 401);
-    checkRateLimit(`mfa-enable:${user.id}`, 8, 15 * 60 * 1000);
+    await checkRateLimit(`mfa-enable:${user.id}`, 8, 15 * 60 * 1000);
     const { secret, code } = schema.parse(await readJson(req));
     if (!verifyTotp(secret, code)) throw new ApiError("Code de vérification invalide.", 422, { code: "invalid_totp" });
 
-    setMfaSecret(user.id, secret, true);
-    notify({
+    await setMfaSecret(user.id, secret, true);
+    await notify({
       userId: user.id,
       type: "mfa.enabled",
       title: "Authentification à deux facteurs activée",
       body: "Un code TOTP est désormais requis pour les opérations sensibles.",
       metadata: { event: "mfa_enabled" },
     });
-    recordAudit({
+    await recordAudit({
       actorUserId: user.id,
       action: "auth.mfa.enabled",
       targetType: "user",

@@ -37,7 +37,7 @@ export async function loadPortfolio(userId: string): Promise<Portfolio> {
     }
   }
 
-  const cards = listCards(userId);
+  const cards = await listCards(userId);
 
   let transactions: TransactionDTO[] = [];
   try {

@@ -11,11 +11,11 @@ const schema = z.object({ quoteId: z.string().uuid() });
 export async function POST(req: Request) {
   try {
     const user = await requireApiUser(req);
-    assertMfaIfEnabled(user, req.headers.get("x-mfa-code") ?? undefined);
-    checkRateLimit(`fx-convert:${user.id}`, 15, 15 * 60 * 1000);
+    await assertMfaIfEnabled(user, req.headers.get("x-mfa-code") ?? undefined);
+    await checkRateLimit(`fx-convert:${user.id}`, 15, 15 * 60 * 1000);
     const { quoteId } = schema.parse(await readJson(req));
-    const result = executeFxQuote(user.id, quoteId);
-    notify({
+    const result = await executeFxQuote(user.id, quoteId);
+    await notify({
       userId: user.id,
       type: "fx.converted",
       title: "Conversion confirmée",

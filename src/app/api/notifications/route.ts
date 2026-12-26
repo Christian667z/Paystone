@@ -11,8 +11,8 @@ export async function GET(req: Request) {
       {
         ok: true,
         data: {
-          notifications: listNotifications(user.id),
-          unreadCount: unreadNotificationCount(user.id),
+          notifications: await listNotifications(user.id),
+          unreadCount: await unreadNotificationCount(user.id),
         },
       },
       { headers: { "Cache-Control": "no-store" } },
@@ -26,9 +26,9 @@ export async function PATCH(req: Request) {
   try {
     const user = await requireApiUser(req);
     const body = schema.parse(await readJson(req));
-    const updated = markNotificationRead(user.id, body.all ? undefined : body.id);
+    const updated = await markNotificationRead(user.id, body.all ? undefined : body.id);
     return Response.json(
-      { ok: true, data: { updated, unreadCount: unreadNotificationCount(user.id) } },
+      { ok: true, data: { updated, unreadCount: await unreadNotificationCount(user.id) } },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {

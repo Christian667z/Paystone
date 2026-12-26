@@ -13,8 +13,8 @@ export async function POST(req: Request) {
   try {
     const user = await requireApiUser(req);
     requireRole(user, ["admin"]);
-    assertMfaIfEnabled(user, req.headers.get("x-mfa-code") ?? undefined);
-    const rate = setActiveFxRate(schema.parse(await readJson(req)), user.id);
+    await assertMfaIfEnabled(user, req.headers.get("x-mfa-code") ?? undefined);
+    const rate = await setActiveFxRate(schema.parse(await readJson(req)), user.id);
     return Response.json({ ok: true, data: rate }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     if (error instanceof FxError) {

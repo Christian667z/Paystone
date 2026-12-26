@@ -17,10 +17,11 @@ export async function POST(req: Request) {
     assertSameOrigin(req);
     const user = await getSessionUserUncached();
     if (!user) throw new ApiError("Authentification requise.", 401);
-    checkRateLimit(`password:${user.id}`, 5, 15 * 60 * 1000);
+    await checkRateLimit(`password:${user.id}`, 5, 15 * 60 * 1000);
     const { currentPassword, newPassword } = schema.parse(await readJson(req));
 
-    const row = getDb()
+    const db = await getDb();
+    const row = await db
       .prepare("SELECT password_hash FROM users WHERE id = ?")
       .get(user.id) as unknown as { password_hash: string } | undefined;
     if (!row || !(await verifyPassword(currentPassword, row.password_hash))) {
@@ -31,16 +32,15 @@ export async function POST(req: Request) {
     }
 
     const nextHash = await hashPassword(newPassword);
-    getDb().prepare("UPDATE users SET password_hash = ?, failed_login_count = 0, locked_until = NULL WHERE id = ?").run(
-      nextHash,
-      user.id,
-    );
-    revokeAllSessions(user.id);
+    await db
+      .prepare("UPDATE users SET password_hash = ?, failed_login_count = 0, locked_until = NULL WHERE id = ?")
+      .run(nextHash, user.id);
+    await revokeAllSessions(user.id);
     await createSession(user.id, {
       ip: clientIp(req),
       userAgent: req.headers.get("user-agent") ?? undefined,
     });
-    recordAudit({
+    await recordAudit({
       actorUserId: user.id,
       action: "auth.password_changed",
       targetType: "user",
@@ -48,7 +48,7 @@ export async function POST(req: Request) {
       ip: clientIp(req),
       userAgent: req.headers.get("user-agent"),
     });
-    notify({
+    await notify({
       userId: user.id,
       type: "security.alert",
       title: "Mot de passe modifié",

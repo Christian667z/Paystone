@@ -12,38 +12,37 @@ export class RateLimitError extends Error {
 }
 
 /**
- * Limitation persistante par fenêtre fixe, atomique (`BEGIN IMMEDIATE`).
+ * Limitation persistante par fenêtre fixe, atomique (`BEGIN IMMEDIATE` / `SERIALIZABLE`).
  * La clé est hachée pour ne pas conserver d'adresse IP ni d'e-mail en clair.
  */
-export function checkRateLimit(
+export async function checkRateLimit(
   rawKey: string,
   maxRequests: number,
   windowMs: number,
   now: number = Date.now(),
-): void {
-  const key = hmacHex(`ratelimit:${rawKey}`);
+): Promise<void> {
+  const key = await hmacHex(`ratelimit:${rawKey}`);
   const windowStart = Math.floor(now / windowMs) * windowMs;
 
-  withTransaction((db) => {
-    db.prepare("DELETE FROM rate_limits WHERE key = ? AND window_start < ?").run(key, windowStart - windowMs);
-    const row = db
+  await withTransaction(async (db) => {
+    await db.prepare("DELETE FROM rate_limits WHERE key = ? AND window_start < ?").run(key, windowStart - windowMs);
+    const row = await db
       .prepare("SELECT count FROM rate_limits WHERE key = ? AND window_start = ?")
-      .get(key, windowStart) as unknown as { count: number } | undefined;
+      .get<{ count: number }>(key, windowStart);
     const count = row?.count ?? 0;
     if (count >= maxRequests) {
       const retryAfter = Math.max(1, Math.ceil((windowStart + windowMs - now) / 1000));
       throw new RateLimitError(retryAfter);
     }
     if (row) {
-      db.prepare("UPDATE rate_limits SET count = count + 1 WHERE key = ? AND window_start = ?").run(key, windowStart);
+      await db.prepare("UPDATE rate_limits SET count = count + 1 WHERE key = ? AND window_start = ?").run(key, windowStart);
     } else {
-      db.prepare("INSERT INTO rate_limits (key, window_start, count) VALUES (?, ?, 1)").run(key, windowStart);
+      await db.prepare("INSERT INTO rate_limits (key, window_start, count) VALUES (?, ?, 1)").run(key, windowStart);
     }
   });
 }
 
 export function clientIp(req: Request): string {
-  // En production, ne faire confiance à X-Forwarded-For que derrière un proxy configuré.
   const trustedProxy = process.env.PAYSTONE_TRUST_PROXY === "1";
   const forwarded = trustedProxy ? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() : undefined;
   return forwarded || req.headers.get("x-real-ip")?.trim() || "local";

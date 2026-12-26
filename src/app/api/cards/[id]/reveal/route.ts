@@ -14,11 +14,11 @@ export async function POST(req: Request, { params }: RouteContext) {
   try {
     const user = await requireApiUser(req);
     const { id } = await params;
-    checkRateLimit(`reveal:${user.id}`, 10, 15 * 60 * 1000);
-    assertMfaIfEnabled(user, req.headers.get("x-mfa-code") ?? undefined);
+    await checkRateLimit(`reveal:${user.id}`, 10, 15 * 60 * 1000);
+    await assertMfaIfEnabled(user, req.headers.get("x-mfa-code") ?? undefined);
 
     const secret = await revealCard(user.id, id);
-    recordAudit({
+    await recordAudit({
       actorUserId: user.id,
       action: "card.revealed",
       targetType: "card",

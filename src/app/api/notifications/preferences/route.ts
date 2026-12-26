@@ -12,7 +12,7 @@ const schema = z.object({
 export async function GET(req: Request) {
   try {
     const user = await requireApiUser(req);
-    return Response.json({ ok: true, data: getNotificationPreferences(user.id) });
+    return Response.json({ ok: true, data: await getNotificationPreferences(user.id) });
   } catch (error) {
     return handleApiError(error);
   }
@@ -21,7 +21,7 @@ export async function GET(req: Request) {
 export async function PUT(req: Request) {
   try {
     const user = await requireApiUser(req);
-    const prefs = updateNotificationPreferences(user.id, schema.parse(await readJson(req)));
+    const prefs = await updateNotificationPreferences(user.id, schema.parse(await readJson(req)));
     return Response.json({ ok: true, data: prefs });
   } catch (error) {
     return handleApiError(error);

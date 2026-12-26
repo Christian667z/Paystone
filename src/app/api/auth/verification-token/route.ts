@@ -16,9 +16,9 @@ export async function POST(req: Request) {
     const user = await getSessionUserUncached();
     if (!user) throw new ApiError("Authentification requise.", 401);
     if (user.emailVerifiedAt) return ok({ alreadyVerified: true, delivered: false });
-    checkRateLimit(`verify-email:${user.id}`, 5, 60 * 60 * 1000);
+    await checkRateLimit(`verify-email:${user.id}`, 5, 60 * 60 * 1000);
 
-    const token = createEmailVerificationToken(user.id);
+    const token = await createEmailVerificationToken(user.id);
     const expose = process.env.NODE_ENV !== "production" || process.env.PAYSTONE_EXPOSE_VERIFICATION_TOKEN === "1";
     if (!expose) {
       throw new ApiError(
@@ -28,7 +28,7 @@ export async function POST(req: Request) {
       );
     }
 
-    recordAudit({
+    await recordAudit({
       actorUserId: user.id,
       action: "auth.email_verification",
       targetType: "user",

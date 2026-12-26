@@ -11,7 +11,6 @@ export type LedgerTransactionType =
   | "ADMIN_ADJUSTMENT";
 
 export interface LedgerTransferInput {
-  /** Clé unique côté métier : garantit l'absence de double débit/crédit. */
   idempotencyKey: string;
   type: LedgerTransactionType;
   userId: string;
@@ -53,9 +52,9 @@ export class LedgerError extends Error {
 /**
  * Écrit une opération à double entrée de façon atomique :
  * 1 ligne `financial_transactions` + 2 lignes immuables `ledger_entries` (DEBIT/CREDIT)
- * + mise à jour des deux soldes, tout dans `BEGIN IMMEDIATE`.
+ * + mise à jour des deux soldes, dans la même transaction SQL.
  */
-export function postTransfer(input: LedgerTransferInput): LedgerTransferResult {
+export async function postTransfer(input: LedgerTransferInput): Promise<LedgerTransferResult> {
   if (!input.idempotencyKey || input.idempotencyKey.length < 8) {
     throw new LedgerError("Clé d'idempotence invalide.", "invalid_idempotency_key");
   }
@@ -66,15 +65,14 @@ export function postTransfer(input: LedgerTransferInput): LedgerTransferResult {
     throw new LedgerError("Les comptes débiteur et créditeur doivent être distincts.", "same_wallet");
   }
 
-  return withTransaction(() => {
-    const db = getDb();
-    const existing = db
+  return withTransaction(async (db) => {
+    const existing = await db
       .prepare("SELECT id FROM financial_transactions WHERE idempotency_key = ?")
-      .get(input.idempotencyKey) as unknown as { id: string } | undefined;
+      .get<{ id: string }>(input.idempotencyKey);
     if (existing) {
-      const entries = db
+      const entries = await db
         .prepare("SELECT direction, balance_after FROM ledger_entries WHERE transaction_id = ?")
-        .all(existing.id) as unknown as Array<{ direction: string; balance_after: number }>;
+        .all<{ direction: string; balance_after: number }>(existing.id);
       return {
         transactionId: existing.id,
         alreadyPosted: true,
@@ -84,8 +82,8 @@ export function postTransfer(input: LedgerTransferInput): LedgerTransferResult {
     }
 
     const getWallet = db.prepare("SELECT * FROM wallets WHERE id = ?");
-    const from = getWallet.get(input.fromWalletId) as unknown as WalletRow | undefined;
-    const to = getWallet.get(input.toWalletId) as unknown as WalletRow | undefined;
+    const from = await getWallet.get<WalletRow>(input.fromWalletId);
+    const to = await getWallet.get<WalletRow>(input.toWalletId);
     if (!from || !to) throw new LedgerError("Compte introuvable.", "wallet_not_found");
     if (from.status !== "active" || to.status !== "active") {
       throw new LedgerError("Un des comptes n'est pas actif.", "wallet_inactive");
@@ -99,63 +97,59 @@ export function postTransfer(input: LedgerTransferInput): LedgerTransferResult {
 
     const now = Date.now();
     const transactionId = crypto.randomUUID();
-    db.prepare(
-      `INSERT INTO financial_transactions
-         (id, idempotency_key, type, status, user_id, from_wallet_id, to_wallet_id,
-          amount_minor, currency, fx_quote_id, provider, provider_ref, metadata, created_at)
-       VALUES (?, ?, ?, 'posted', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(
-      transactionId,
-      input.idempotencyKey,
-      input.type,
-      input.userId,
-      from.id,
-      to.id,
-      input.amountMinor,
-      input.currency,
-      input.fxQuoteId ?? null,
-      input.provider ?? null,
-      input.providerRef ?? null,
-      JSON.stringify(input.metadata ?? {}),
-      now,
-    );
+    await db
+      .prepare(
+        `INSERT INTO financial_transactions
+           (id, idempotency_key, type, status, user_id, from_wallet_id, to_wallet_id,
+            amount_minor, currency, fx_quote_id, provider, provider_ref, metadata, created_at)
+         VALUES (?, ?, ?, 'posted', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        transactionId,
+        input.idempotencyKey,
+        input.type,
+        input.userId,
+        from.id,
+        to.id,
+        input.amountMinor,
+        input.currency,
+        input.fxQuoteId ?? null,
+        input.provider ?? null,
+        input.providerRef ?? null,
+        JSON.stringify(input.metadata ?? {}),
+        now,
+      );
 
-    // Débit
-    db.prepare("UPDATE wallets SET available_balance = available_balance - ?, updated_at = ? WHERE id = ?").run(
-      input.amountMinor,
-      now,
-      from.id,
-    );
+    await db
+      .prepare("UPDATE wallets SET available_balance = available_balance - ?, updated_at = ? WHERE id = ?")
+      .run(input.amountMinor, now, from.id);
     const debitBalanceAfter = (
-      db.prepare("SELECT available_balance FROM wallets WHERE id = ?").get(from.id) as unknown as {
-        available_balance: number;
-      }
-    ).available_balance;
-    db.prepare(
-      `INSERT INTO ledger_entries (id, transaction_id, wallet_id, direction, amount_minor, currency, balance_after, created_at)
-       VALUES (?, ?, ?, 'DEBIT', ?, ?, ?, ?)`,
-    ).run(crypto.randomUUID(), transactionId, from.id, input.amountMinor, input.currency, debitBalanceAfter, now);
+      await db.prepare("SELECT available_balance FROM wallets WHERE id = ?").get<{ available_balance: number }>(from.id)
+    )!.available_balance;
+    await db
+      .prepare(
+        `INSERT INTO ledger_entries (id, transaction_id, wallet_id, direction, amount_minor, currency, balance_after, created_at)
+         VALUES (?, ?, ?, 'DEBIT', ?, ?, ?, ?)`,
+      )
+      .run(crypto.randomUUID(), transactionId, from.id, input.amountMinor, input.currency, debitBalanceAfter, now);
 
-    // Crédit
-    db.prepare("UPDATE wallets SET available_balance = available_balance + ?, updated_at = ? WHERE id = ?").run(
-      input.amountMinor,
-      now,
-      to.id,
-    );
+    await db
+      .prepare("UPDATE wallets SET available_balance = available_balance + ?, updated_at = ? WHERE id = ?")
+      .run(input.amountMinor, now, to.id);
     const creditBalanceAfter = (
-      db.prepare("SELECT available_balance FROM wallets WHERE id = ?").get(to.id) as unknown as {
-        available_balance: number;
-      }
-    ).available_balance;
-    db.prepare(
-      `INSERT INTO ledger_entries (id, transaction_id, wallet_id, direction, amount_minor, currency, balance_after, created_at)
-       VALUES (?, ?, ?, 'CREDIT', ?, ?, ?, ?)`,
-    ).run(crypto.randomUUID(), transactionId, to.id, input.amountMinor, input.currency, creditBalanceAfter, now);
+      await db.prepare("SELECT available_balance FROM wallets WHERE id = ?").get<{ available_balance: number }>(to.id)
+    )!.available_balance;
+    await db
+      .prepare(
+        `INSERT INTO ledger_entries (id, transaction_id, wallet_id, direction, amount_minor, currency, balance_after, created_at)
+         VALUES (?, ?, ?, 'CREDIT', ?, ?, ?, ?)`,
+      )
+      .run(crypto.randomUUID(), transactionId, to.id, input.amountMinor, input.currency, creditBalanceAfter, now);
 
     if (from.owner_type === "user" && from.user_id) {
-      const prefs = getNotificationPreferences(from.user_id);
+      const prefs = await getNotificationPreferences(from.user_id);
       if (prefs.lowBalance && debitBalanceAfter < prefs.lowBalanceThresholdMinor) {
-        notify({
+        await notify({
           userId: from.user_id,
           type: "balance.low",
           title: "Solde faible",
@@ -165,14 +159,13 @@ export function postTransfer(input: LedgerTransferInput): LedgerTransferResult {
       }
     }
 
-    // Invariant : la somme des écritures d'une transaction est toujours nulle.
-    const balance = db
+    const balance = await db
       .prepare(
         `SELECT COALESCE(SUM(CASE WHEN direction = 'DEBIT' THEN -amount_minor ELSE amount_minor END), 0) AS total
            FROM ledger_entries WHERE transaction_id = ?`,
       )
-      .get(transactionId) as unknown as { total: number };
-    if (balance.total !== 0) {
+      .get<{ total: number }>(transactionId);
+    if (Number(balance?.total ?? 0) !== 0) {
       throw new LedgerError("Écriture comptable déséquilibrée.", "unbalanced_transaction");
     }
 
@@ -180,12 +173,8 @@ export function postTransfer(input: LedgerTransferInput): LedgerTransferResult {
   });
 }
 
-/**
- * Conversion HTG → USD : une seule transaction à deux jambes de devises différentes.
- * La somme en unités brutes n'est pas nulle, mais les deux jambes sont liées au
- * taux figé du devis (`fx_quote_id`) et chacune modifie son propre portefeuille.
- */
-export function postFxConversion(input: {
+/** Conversion HTG → USD : transaction à deux jambes de devises différentes, liée à un devis figé. */
+export async function postFxConversion(input: {
   quoteId: string;
   userId: string;
   fromWalletId: string;
@@ -196,20 +185,17 @@ export function postFxConversion(input: {
   source: string;
   marginBps: number;
   feeMinor: number;
-}): { transactionId: string; alreadyPosted: boolean } {
-  return withTransaction(() => {
-    const db = getDb();
-    const quote = db
+}): Promise<{ transactionId: string; alreadyPosted: boolean }> {
+  return withTransaction(async (db) => {
+    const quote = await db
       .prepare("SELECT accepted_transaction_id FROM fx_quotes WHERE id = ? AND user_id = ?")
-      .get(input.quoteId, input.userId) as unknown as { accepted_transaction_id: string | null } | undefined;
+      .get<{ accepted_transaction_id: string | null }>(input.quoteId, input.userId);
     if (!quote) throw new LedgerError("Devis de change introuvable.", "quote_not_found");
-    if (quote.accepted_transaction_id) {
-      return { transactionId: quote.accepted_transaction_id, alreadyPosted: true };
-    }
+    if (quote.accepted_transaction_id) return { transactionId: quote.accepted_transaction_id, alreadyPosted: true };
 
     const getWallet = db.prepare("SELECT * FROM wallets WHERE id = ?");
-    const from = getWallet.get(input.fromWalletId) as unknown as WalletRow | undefined;
-    const to = getWallet.get(input.toWalletId) as unknown as WalletRow | undefined;
+    const from = await getWallet.get<WalletRow>(input.fromWalletId);
+    const to = await getWallet.get<WalletRow>(input.toWalletId);
     if (!from || !to || from.user_id !== input.userId || to.user_id !== input.userId) {
       throw new LedgerError("Portefeuilles invalides.", "wallet_not_found");
     }
@@ -222,60 +208,58 @@ export function postFxConversion(input: {
 
     const now = Date.now();
     const transactionId = crypto.randomUUID();
-    db.prepare(
-      `INSERT INTO financial_transactions
-         (id, idempotency_key, type, status, user_id, from_wallet_id, to_wallet_id,
-          amount_minor, currency, fx_quote_id, metadata, created_at)
-       VALUES (?, ?, 'FX_CONVERSION', 'posted', ?, ?, ?, ?, 'HTG', ?, ?, ?)`,
-    ).run(
-      transactionId,
-      `fx:${input.quoteId}`,
-      input.userId,
-      from.id,
-      to.id,
-      input.amountInMinor,
-      input.quoteId,
-      JSON.stringify({
-        amountOutMinor: input.amountOutMinor,
-        rateMicro: input.rateMicro,
-        source: input.source,
-        marginBps: input.marginBps,
-        feeMinor: input.feeMinor,
-      }),
-      now,
-    );
+    await db
+      .prepare(
+        `INSERT INTO financial_transactions
+           (id, idempotency_key, type, status, user_id, from_wallet_id, to_wallet_id,
+            amount_minor, currency, fx_quote_id, metadata, created_at)
+         VALUES (?, ?, 'FX_CONVERSION', 'posted', ?, ?, ?, ?, 'HTG', ?, ?, ?)`,
+      )
+      .run(
+        transactionId,
+        `fx:${input.quoteId}`,
+        input.userId,
+        from.id,
+        to.id,
+        input.amountInMinor,
+        input.quoteId,
+        JSON.stringify({
+          amountOutMinor: input.amountOutMinor,
+          rateMicro: input.rateMicro,
+          source: input.source,
+          marginBps: input.marginBps,
+          feeMinor: input.feeMinor,
+        }),
+        now,
+      );
 
-    db.prepare("UPDATE wallets SET available_balance = available_balance - ?, updated_at = ? WHERE id = ?").run(
-      input.amountInMinor,
-      now,
-      from.id,
-    );
+    await db
+      .prepare("UPDATE wallets SET available_balance = available_balance - ?, updated_at = ? WHERE id = ?")
+      .run(input.amountInMinor, now, from.id);
     const debitBalanceAfter = (
-      db.prepare("SELECT available_balance FROM wallets WHERE id = ?").get(from.id) as unknown as {
-        available_balance: number;
-      }
-    ).available_balance;
-    db.prepare(
-      `INSERT INTO ledger_entries (id, transaction_id, wallet_id, direction, amount_minor, currency, balance_after, created_at)
-       VALUES (?, ?, ?, 'DEBIT', ?, 'HTG', ?, ?)`,
-    ).run(crypto.randomUUID(), transactionId, from.id, input.amountInMinor, debitBalanceAfter, now);
+      await db.prepare("SELECT available_balance FROM wallets WHERE id = ?").get<{ available_balance: number }>(from.id)
+    )!.available_balance;
+    await db
+      .prepare(
+        `INSERT INTO ledger_entries (id, transaction_id, wallet_id, direction, amount_minor, currency, balance_after, created_at)
+         VALUES (?, ?, ?, 'DEBIT', ?, 'HTG', ?, ?)`,
+      )
+      .run(crypto.randomUUID(), transactionId, from.id, input.amountInMinor, debitBalanceAfter, now);
 
-    db.prepare("UPDATE wallets SET available_balance = available_balance + ?, updated_at = ? WHERE id = ?").run(
-      input.amountOutMinor,
-      now,
-      to.id,
-    );
+    await db
+      .prepare("UPDATE wallets SET available_balance = available_balance + ?, updated_at = ? WHERE id = ?")
+      .run(input.amountOutMinor, now, to.id);
     const creditBalanceAfter = (
-      db.prepare("SELECT available_balance FROM wallets WHERE id = ?").get(to.id) as unknown as {
-        available_balance: number;
-      }
-    ).available_balance;
-    db.prepare(
-      `INSERT INTO ledger_entries (id, transaction_id, wallet_id, direction, amount_minor, currency, balance_after, created_at)
-       VALUES (?, ?, ?, 'CREDIT', ?, 'USD', ?, ?)`,
-    ).run(crypto.randomUUID(), transactionId, to.id, input.amountOutMinor, creditBalanceAfter, now);
+      await db.prepare("SELECT available_balance FROM wallets WHERE id = ?").get<{ available_balance: number }>(to.id)
+    )!.available_balance;
+    await db
+      .prepare(
+        `INSERT INTO ledger_entries (id, transaction_id, wallet_id, direction, amount_minor, currency, balance_after, created_at)
+         VALUES (?, ?, ?, 'CREDIT', ?, 'USD', ?, ?)`,
+      )
+      .run(crypto.randomUUID(), transactionId, to.id, input.amountOutMinor, creditBalanceAfter, now);
 
-    db.prepare("UPDATE fx_quotes SET accepted_transaction_id = ? WHERE id = ?").run(transactionId, input.quoteId);
+    await db.prepare("UPDATE fx_quotes SET accepted_transaction_id = ? WHERE id = ?").run(transactionId, input.quoteId);
     return { transactionId, alreadyPosted: false };
   });
 }
@@ -293,28 +277,29 @@ export interface LedgerEntryDTO {
   metadata?: string;
 }
 
-export function listWalletEntries(walletId: string, limit = 100): LedgerEntryDTO[] {
-  const rows = getDb()
+export async function listWalletEntries(walletId: string, limit = 100): Promise<LedgerEntryDTO[]> {
+  const db = await getDb();
+  const rows = await db
     .prepare(
       `SELECT e.*, t.type, t.metadata
          FROM ledger_entries e
          JOIN financial_transactions t ON t.id = e.transaction_id
         WHERE e.wallet_id = ?
-        ORDER BY e.created_at DESC, e.rowid DESC
+        ORDER BY e.created_at DESC, e.id DESC
         LIMIT ?`,
     )
-    .all(walletId, Math.min(Math.max(1, limit), 500)) as unknown as Array<{
-    id: string;
-    transaction_id: string;
-    wallet_id: string;
-    direction: "DEBIT" | "CREDIT";
-    amount_minor: number;
-    currency: string;
-    balance_after: number;
-    created_at: number;
-    type: string;
-    metadata: string;
-  }>;
+    .all<{
+      id: string;
+      transaction_id: string;
+      wallet_id: string;
+      direction: "DEBIT" | "CREDIT";
+      amount_minor: number;
+      currency: string;
+      balance_after: number;
+      created_at: number;
+      type: string;
+      metadata: string;
+    }>(walletId, Math.min(Math.max(1, limit), 500));
   return rows.map((r) => ({
     id: r.id,
     transactionId: r.transaction_id,
@@ -330,60 +315,58 @@ export function listWalletEntries(walletId: string, limit = 100): LedgerEntryDTO
 }
 
 /** Contrôle de réconciliation : équilibre par transaction et concordance des soldes. */
-export function reconcileLedger(): {
+export async function reconcileLedger(): Promise<{
   ok: boolean;
   checkedTransactions: number;
   checkedWallets: number;
   mismatches: string[];
-} {
-  const db = getDb();
+}> {
+  const db = await getDb();
   const mismatches: string[] = [];
 
-  const unbalanced = db
+  const transactions = await db
     .prepare(
       `SELECT t.id, t.type,
               COALESCE(SUM(CASE WHEN e.direction = 'DEBIT' THEN -e.amount_minor ELSE e.amount_minor END), 0) AS delta,
               COUNT(e.id) AS legs
          FROM financial_transactions t
          LEFT JOIN ledger_entries e ON e.transaction_id = t.id
-        GROUP BY t.id`,
+        GROUP BY t.id, t.type`,
     )
-    .all() as unknown as Array<{ id: string; type: string; delta: number; legs: number }>;
-  for (const row of unbalanced) {
+    .all<{ id: string; type: string; delta: number; legs: number }>();
+  for (const row of transactions) {
     if (row.type === "FX_CONVERSION") {
-      if (row.legs !== 2) mismatches.push(`Conversion ${row.id} incomplète (${row.legs} écritures).`);
-    } else if (row.delta !== 0 || row.legs !== 2) {
+      if (Number(row.legs) !== 2) mismatches.push(`Conversion ${row.id} incomplète (${row.legs} écritures).`);
+    } else if (Number(row.delta) !== 0 || Number(row.legs) !== 2) {
       mismatches.push(`Transaction ${row.id} déséquilibrée (${row.delta}, ${row.legs} écritures).`);
     }
   }
 
-  const wallets = db.prepare("SELECT id, code, currency, available_balance FROM wallets").all() as unknown as Array<{
+  const wallets = await db.prepare("SELECT id, code, currency, available_balance FROM wallets").all<{
     id: string;
     code: string;
     currency: string;
     available_balance: number;
-  }>;
-  const computed = db
+  }>();
+  const computed = await db
     .prepare(
       `SELECT wallet_id,
               COALESCE(SUM(CASE WHEN direction = 'DEBIT' THEN -amount_minor ELSE amount_minor END), 0) AS balance
-         FROM ledger_entries
-        GROUP BY wallet_id`,
+         FROM ledger_entries GROUP BY wallet_id`,
     )
-    .all() as unknown as Array<{ wallet_id: string; balance: number }>;
-  const byWallet = new Map(computed.map((r) => [r.wallet_id, r.balance]));
+    .all<{ wallet_id: string; balance: number }>();
+  const byWallet = new Map(computed.map((r) => [r.wallet_id, Number(r.balance)]));
   for (const wallet of wallets) {
     const expected = byWallet.get(wallet.id) ?? 0;
-    if (wallet.available_balance !== expected) {
+    if (Number(wallet.available_balance) !== expected) {
       mismatches.push(`Compte ${wallet.code} : solde ${wallet.available_balance} ≠ ledger ${expected}.`);
     }
   }
 
+  const txCount = await db.prepare("SELECT COUNT(*) AS n FROM financial_transactions").get<{ n: number }>();
   return {
     ok: mismatches.length === 0,
-    checkedTransactions: (
-      db.prepare("SELECT COUNT(*) AS n FROM financial_transactions").get() as unknown as { n: number }
-    ).n,
+    checkedTransactions: Number(txCount?.n ?? 0),
     checkedWallets: wallets.length,
     mismatches,
   };

@@ -7,15 +7,15 @@ import { listWalletEntries } from "@/modules/ledger/ledger";
 export async function GET(req: Request) {
   try {
     const user = await requireApiUser(req);
-    const wallets = getUserWallets(user.id);
+    const wallets = await getUserWallets(user.id);
     return Response.json(
       {
         ok: true,
         data: {
           wallets,
-          activeFxRate: getActiveFxRate(),
-          fees: listFeeConfigs(),
-          entries: wallets.flatMap((w) => listWalletEntries(w.id, 20).map((e) => ({ ...e, walletCurrency: w.currency }))),
+          activeFxRate: await getActiveFxRate(),
+          fees: await listFeeConfigs(),
+          entries: (await Promise.all(wallets.map((w) => listWalletEntries(w.id, 20).then((rows) => rows.map((e) => ({ ...e, walletCurrency: w.currency })))))).flat(),
         },
       },
       { headers: { "Cache-Control": "no-store" } },

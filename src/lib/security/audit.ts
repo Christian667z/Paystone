@@ -30,7 +30,7 @@ export type AuditAction =
   | "webhook.received"
   | "admin.access";
 
-export function recordAudit(params: {
+export async function recordAudit(params: {
   actorUserId?: string | null;
   action: AuditAction;
   targetType?: string | null;
@@ -38,8 +38,9 @@ export function recordAudit(params: {
   ip?: string | null;
   userAgent?: string | null;
   metadata?: unknown;
-}): void {
-  getDb()
+}): Promise<void> {
+  const db = await getDb();
+  await db
     .prepare(
       `INSERT INTO audit_logs (id, actor_user_id, action, target_type, target_id, ip_hash, user_agent, metadata, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -50,7 +51,7 @@ export function recordAudit(params: {
       params.action,
       params.targetType ?? null,
       params.targetId ?? null,
-      hashIp(params.ip),
+      await hashIp(params.ip),
       params.userAgent?.slice(0, 240) ?? null,
       redactMetadata(params.metadata ?? {}),
       Date.now(),

@@ -15,8 +15,8 @@ export async function POST(req: Request) {
   try {
     const user = await requireApiUser(req);
     requireRole(user, ["admin"]);
-    assertMfaIfEnabled(user, req.headers.get("x-mfa-code") ?? undefined);
-    const result = postAdminAdjustment({ adminId: user.id, ...schema.parse(await readJson(req)) });
+    await assertMfaIfEnabled(user, req.headers.get("x-mfa-code") ?? undefined);
+    const result = await postAdminAdjustment({ adminId: user.id, ...schema.parse(await readJson(req)) });
     return Response.json({ ok: true, data: result }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     if (error instanceof ApiError) {

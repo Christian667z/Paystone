@@ -25,8 +25,10 @@ pnpm dev
 | `pnpm build` / `pnpm start` | Build et serveur de production |
 | `pnpm typecheck` | `tsc --noEmit` |
 | `pnpm lint` | ESLint |
-| `pnpm test` | Tests automatisés Vitest (ledger, TOTP, sécurité) |
-| `PAYSTONE_ADMIN_EMAIL=… node scripts/bootstrap-admin.mjs` | Promouvoir un compte existant en administrateur |
+| `pnpm test` | Tests automatisés Vitest (ledger, TOTP, sécurité, dialecte PostgreSQL) |
+| `pnpm db:migrate` | Applique `db/migrations/001_init.sql` sur `DATABASE_URL` |
+| `pnpm db:verify` | Contrôle de réconciliation du ledger sur le moteur configuré |
+| `PAYSTONE_ADMIN_EMAIL=… node scripts/bootstrap-admin.mjs` | Promouvoir un compte existant en administrateur (SQLite) |
 
 ---
 
@@ -100,7 +102,20 @@ Les adaptateurs `MonCashProvider` et `NatCashProvider` lèvent `503 provider_not
 
 ## Base de données & PostgreSQL
 
-Par défaut, la base locale utilise `node:sqlite` avec **migrations versionnées** (`schema_migrations`, `src/lib/db.ts`) et transactions `BEGIN IMMEDIATE`. La cible de production est **PostgreSQL** : le schéma complet est fourni dans `db/migrations/001_init.sql` (contraintes `CHECK`, `JSONB`, triggers d'immutabilité, comptes système) et le pool `pg` dans `src/modules/platform/db-postgres.ts` (`DATABASE_URL`). Ce choix est motivé par la concurrence transactionnelle, la réplication/PITR et la montée en charge d'un ledger — pas par une mode.
+Une **couche de données unique** (`src/lib/db.ts`) expose `getDb()` / `withTransaction()` pour toute l'application (auth, cartes, portefeuilles, ledger, notifications, admin) :
+
+- **Sans `DATABASE_URL`** : pilote `node:sqlite` (`BEGIN IMMEDIATE`, migrations versionnées `schema_migrations`, WAL).
+- **Avec `DATABASE_URL`** : pilote **`pg` / PostgreSQL** réellement actif — pool avec `AsyncLocalStorage` pour router automatiquement les requêtes vers la transaction courante, isolation `SERIALIZABLE`, traduction des placeholders `?` → `$n` et de `INSERT OR IGNORE` → `ON CONFLICT DO NOTHING`, application automatique de `db/migrations/001_init.sql` au premier démarrage.
+
+Démarrage local avec PostgreSQL :
+
+```bash
+docker compose up -d postgres
+DATABASE_URL=postgresql://paystone:paystone_dev_only@127.0.0.1:5432/paystone pnpm db:migrate
+DATABASE_URL=postgresql://paystone:paystone_dev_only@127.0.0.1:5432/paystone pnpm dev
+```
+
+Le schéma PostgreSQL comporte des contraintes `CHECK`, `UNIQUE(idempotency_key)` et des triggers d'immutabilité sur `ledger_entries` et `audit_logs`. La vérification d'intégrité se fait avec `pnpm db:verify` (et dans `/admin` ou `/statut`). Ce choix est motivé par la concurrence transactionnelle, la réplication/PITR et la montée en charge d'un ledger — pas par une mode.
 
 ---
 
@@ -148,11 +163,22 @@ Voir `.env.example` pour la liste complète et commentée : `STRIPE_SECRET_KEY`,
 
 ---
 
+## API & CI
+
+- Documentation détaillée : [`docs/API.md`](docs/API.md) — enveloppes, codes de statut, authentification, MFA, idempotence, ledger et liste exhaustive des routes.
+- Spécification OpenAPI 3.1 : [`openapi.json`](openapi.json).
+- Intégration continue : `.github/workflows/ci.yml` exécute sur chaque push/PR `typecheck`, `lint`, `test`, `build`, `db:verify`, **et un job PostgreSQL 16 réel** (`db:migrate` + tests d'intégration du ledger + `db:verify` sous `SERIALIZABLE`).
+
 ## Tests
 
-`pnpm test` exécute 15 tests Vitest : vecteurs RFC 6238 du TOTP, atomicité/idempotence/immutabilité du ledger, réconciliation, conversion HTG→USD avec et sans taux, limitation de débit, dérivation des secrets de démo (Luhn), verrouillage de compte et RBAC.
+`pnpm test` exécute la suite Vitest : vecteurs RFC 6238 du TOTP, atomicité/idempotence/immutabilité du ledger, réconciliation, conversion HTG→USD avec et sans taux, limitation de débit, dérivation des secrets de démo (Luhn), verrouillage de compte, RBAC, dialecte PostgreSQL et **test d'intégration PostgreSQL réel** dès que `TEST_DATABASE_URL` est fourni.
 
-Une vérification fonctionnelle de bout en bout sur build de production couvre en outre 45 contrôles (sécurité HTTP, origine, force brute, MFA, e-mail, sessions, administration, conversion, réconciliation, pages).
+```bash
+docker compose up -d postgres
+TEST_DATABASE_URL=postgresql://paystone:paystone_dev_only@127.0.0.1:5432/paystone pnpm test
+```
+
+Des campagnes fonctionnelles de bout en bout sur build de production ont par ailleurs vérifié les parcours auth, cartes, portefeuilles, MFA, notifications, exports CSV/PDF, KYC, administration et conformité.
 
 ---
 

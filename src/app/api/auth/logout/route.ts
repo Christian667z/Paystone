@@ -10,7 +10,7 @@ export async function POST(req: Request) {
     const user = await getSessionUserUncached();
     await destroySession();
     if (user) {
-      recordAudit({
+      await recordAudit({
         actorUserId: user.id,
         action: "auth.logout",
         targetType: "user",
