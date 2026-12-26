@@ -69,7 +69,15 @@ function SecretRow({
   );
 }
 
-export function CardDetailPanel({ card, mode }: { card: CardWithStats; mode: AppMode }) {
+export function CardDetailPanel({
+  card,
+  mode,
+  mfaEnabled = false,
+}: {
+  card: CardWithStats;
+  mode: AppMode;
+  mfaEnabled?: boolean;
+}) {
   const router = useRouter();
 
   const [revealed, setRevealed] = useState<CardSecretDTO | null>(null);
@@ -78,6 +86,7 @@ export function CardDetailPanel({ card, mode }: { card: CardWithStats; mode: App
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const [busy, setBusy] = useState<null | "reveal" | "status" | "limits" | "cancel">(null);
+  const [mfaCode, setMfaCode] = useState("");
 
   const [limitsOpen, setLimitsOpen] = useState(false);
   const [limitsForm, setLimitsForm] = useState({ limitPerTx: "", limitMonthly: "" });
@@ -146,7 +155,10 @@ export function CardDetailPanel({ card, mode }: { card: CardWithStats; mode: App
     if (busy) return;
     setBusy("reveal");
     try {
-      const secret = await apiRequest<CardSecretDTO>(`/api/cards/${card.id}/reveal`, { method: "POST" });
+      const secret = await apiRequest<CardSecretDTO>(`/api/cards/${card.id}/reveal`, {
+        method: "POST",
+        headers: mfaEnabled ? { "x-mfa-code": mfaCode.trim() } : undefined,
+      });
       setRevealed(secret);
       setRevealExpiresAt(Date.now() + REVEAL_DURATION_MS);
       setSecondsLeft(Math.ceil(REVEAL_DURATION_MS / 1000));
@@ -344,19 +356,37 @@ export function CardDetailPanel({ card, mode }: { card: CardWithStats; mode: App
           ) : (
             <>
               {!revealed ? (
-                <Button
-                  type="button"
-                  onClick={handleReveal}
-                  disabled={busy !== null}
-                  className="w-full"
-                >
+                <>
+                  {mfaEnabled ? (
+                    <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
+                      <label htmlFor="reveal-mfa" className="text-[11px] font-medium text-white/55">
+                        Code d&apos;authentification à deux facteurs
+                      </label>
+                      <input
+                        id="reveal-mfa"
+                        value={mfaCode}
+                        onChange={(event) => setMfaCode(event.target.value)}
+                        inputMode="numeric"
+                        maxLength={6}
+                        placeholder="123456"
+                        className="mt-1 h-9 w-full rounded-lg border border-white/10 bg-black/40 px-3 font-mono text-sm tracking-widest text-white outline-none focus:border-flame/70"
+                      />
+                    </div>
+                  ) : null}
+                  <Button
+                    type="button"
+                    onClick={handleReveal}
+                    disabled={busy !== null || (mfaEnabled && mfaCode.trim().length !== 6)}
+                    className="w-full"
+                  >
                   {busy === "reveal" ? (
                     <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                   ) : (
                     <Eye className="h-4 w-4" aria-hidden="true" />
                   )}
                   {busy === "reveal" ? "Révélation…" : "Afficher les informations"}
-                </Button>
+                  </Button>
+                </>
               ) : null}
 
               <div className="grid grid-cols-2 gap-2.5">

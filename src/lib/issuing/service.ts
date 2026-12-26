@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
-import { CARD_CURRENCY, getMode, type AppMode } from "../config";
+import { CARD_CURRENCY, getMode, getStripeSecretKey, type AppMode } from "../config";
 import { DEMO_SEED_TRANSACTIONS } from "../catalog";
-import { getDb } from "../db";
+import { getDb, getMasterKey } from "../db";
 import type {
   CardDTO,
   CardholderAddress,
@@ -95,6 +95,18 @@ function currentStorageMode(): StorageMode {
   return getMode() === "demo" ? "demo" : "stripe";
 }
 
+/** L'émission avec une clé live exige une validation explicite de l'éligibilité. */
+function assertLiveIssuingAllowed(): void {
+  const key = getStripeSecretKey();
+  if ((key?.startsWith("sk_live_") || key?.startsWith("rk_live_")) && process.env.PAYSTONE_ALLOW_STRIPE_LIVE !== "1") {
+    throw new IssuingError(
+      "L'émission Stripe en production est désactivée : validez l'éligibilité (pays, licence, contrat) puis définissez PAYSTONE_ALLOW_STRIPE_LIVE=1.",
+      503,
+      "live_issuing_not_allowed",
+    );
+  }
+}
+
 /* -------------------------------------------------------------------------- */
 /*                                  Utilitaires                               */
 /* -------------------------------------------------------------------------- */
@@ -118,11 +130,23 @@ function luhnCheckDigit(partial: string): string {
   return String((10 - (sum % 10)) % 10);
 }
 
-/** Génère un numéro de carte de démonstration (16 chiffres, clé de Luhn valide). */
-export function generateDemoCardNumber(): string {
-  let body = "4242";
-  while (body.length < 15) body += String(crypto.randomInt(0, 10));
-  return body + luhnCheckDigit(body);
+/**
+ * Dérive de façon déterministe les coordonnées fictives d'une carte de démo à partir
+ * de la clé maîtresse et de l'identifiant de la carte : aucun PAN/CVC n'est stocké en base.
+ */
+export function deriveDemoCardSecret(
+  cardId: string,
+  expMonth: number,
+  expYear: number,
+): { number: string; cvc: string; expMonth: number; expYear: number } {
+  const digest = crypto.createHmac("sha256", getMasterKey()).update(`paystone-demo-card:${cardId}`).digest();
+  const partial = "4242" + Array.from(digest.subarray(0, 11), (byte) => String(byte % 10)).join("");
+  return {
+    number: partial + luhnCheckDigit(partial),
+    cvc: String(((digest[11] << 8) | digest[12]) % 1000).padStart(3, "0"),
+    expMonth,
+    expYear,
+  };
 }
 
 /** Vérifie la clé de Luhn d'un numéro de carte (utilisé par les tests). */
@@ -317,6 +341,7 @@ export async function createCardholder(
   if (mode === "demo") {
     providerId = `demo_ch_${randomHex(8)}`;
   } else {
+    assertLiveIssuingAllowed();
     // Clé d'idempotence stable pour un même formulaire (double-clic), différente si les données changent.
     const fingerprint = crypto
       .createHash("sha256")
@@ -615,11 +640,10 @@ export async function createCard(userId: string, input: CreateCardInput): Promis
   if (mode === "demo") {
     const id = crypto.randomUUID();
     const providerCardId = `demo_card_${randomHex(8)}`;
-    const number = generateDemoCardNumber();
-    const cvc = String(crypto.randomInt(0, 1000)).padStart(3, "0");
     const expDate = new Date();
     const expMonth = expDate.getMonth() + 1;
     const expYear = expDate.getFullYear() + 3;
+    const secret = deriveDemoCardSecret(id, expMonth, expYear);
 
     db.prepare(
       `INSERT INTO cards
@@ -633,7 +657,7 @@ export async function createCard(userId: string, input: CreateCardInput): Promis
       input.label,
       input.kind,
       CARD_CURRENCY,
-      number.slice(-4),
+      secret.number.slice(-4),
       expMonth,
       expYear,
       "Visa",
@@ -644,8 +668,6 @@ export async function createCard(userId: string, input: CreateCardInput): Promis
       now,
     );
 
-    db.prepare("INSERT INTO demo_card_secrets (card_id, number, cvc) VALUES (?, ?, ?)").run(id, number, cvc);
-
     if (input.kind === "reusable") {
       seedDemoTransactions(userId, id, input);
     }
@@ -654,6 +676,7 @@ export async function createCard(userId: string, input: CreateCardInput): Promis
   }
 
   // Mode Stripe : émission réelle (test ou live) via Stripe Issuing.
+  assertLiveIssuingAllowed();
   const remote = await stripe.stripeCreateCard(
     {
       userId,
@@ -712,11 +735,7 @@ export async function revealCard(userId: string, cardId: string): Promise<CardSe
   }
 
   if (getMode() === "demo") {
-    const secret = getDb()
-      .prepare("SELECT number, cvc FROM demo_card_secrets WHERE card_id = ?")
-      .get(cardId) as unknown as { number: string; cvc: string } | undefined;
-    if (!secret) throw new IssuingError("Informations de carte introuvables.", 404, "secret_not_found");
-    return { number: secret.number, cvc: secret.cvc, expMonth: card.expMonth, expYear: card.expYear };
+    return deriveDemoCardSecret(card.id, card.expMonth, card.expYear);
   }
 
   const row = getCardRow(userId, cardId)!;

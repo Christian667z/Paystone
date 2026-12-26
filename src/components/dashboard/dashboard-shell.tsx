@@ -12,7 +12,9 @@ import {
   LogOut,
   Menu,
   Plus,
+  ShieldCheck,
   UserRound,
+  Wallet,
   X,
 } from "lucide-react";
 import { PaystoneLogo } from "@/components/logo";
@@ -25,9 +27,11 @@ import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
   { href: "/dashboard", label: "Vue d’ensemble", icon: LayoutDashboard },
+  { href: "/dashboard/portefeuille", label: "Portefeuille", icon: Wallet },
   { href: "/dashboard/cartes", label: "Mes cartes", icon: CreditCard },
   { href: "/dashboard/transactions", label: "Transactions", icon: ArrowLeftRight },
   { href: "/dashboard/profil", label: "Profil émetteur", icon: UserRound },
+  { href: "/dashboard/securite", label: "Sécurité", icon: ShieldCheck },
 ];
 
 function isActive(pathname: string, href: string): boolean {
@@ -37,10 +41,12 @@ function isActive(pathname: string, href: string): boolean {
 
 function pageTitle(pathname: string): string {
   if (pathname === "/dashboard") return "Vue d’ensemble";
+  if (pathname.startsWith("/dashboard/portefeuille")) return "Portefeuille";
   if (pathname.startsWith("/dashboard/cartes/")) return "Détail de la carte";
   if (pathname.startsWith("/dashboard/cartes")) return "Mes cartes";
   if (pathname.startsWith("/dashboard/transactions")) return "Transactions";
   if (pathname.startsWith("/dashboard/profil")) return "Profil émetteur";
+  if (pathname.startsWith("/dashboard/securite")) return "Sécurité";
   return "Tableau de bord";
 }
 
@@ -101,7 +107,16 @@ function SidebarContent({
           })}
         </nav>
 
-        <div className="mt-6 border-t border-white/[0.07] pt-4">
+        <div className="mt-6 space-y-1 border-t border-white/[0.07] pt-4">
+          {user.role === "admin" ? (
+            <Link
+              href="/admin"
+              className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-flame-300 transition-colors hover:bg-flame/[0.08]"
+            >
+              <ShieldCheck className="h-[18px] w-[18px] shrink-0" strokeWidth={1.9} aria-hidden="true" />
+              Administration
+            </Link>
+          ) : null}
           <Link
             href="/"
             className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-white/45 transition-colors hover:bg-white/[0.04] hover:text-white"

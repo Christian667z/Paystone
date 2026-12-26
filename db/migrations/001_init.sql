@@ -1,0 +1,172 @@
+-- PAYSTONE — schéma PostgreSQL cible (ledger à double entrée, portefeuilles, sécurité)
+-- À appliquer avec `psql "$DATABASE_URL" -f db/migrations/001_init.sql`
+-- Les montants sont des entiers en unité minimale (centimes HTG / USD), jamais des floats.
+
+CREATE TABLE IF NOT EXISTS users (
+  id UUID PRIMARY KEY,
+  email TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  password_hash TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin')),
+  email_verified_at TIMESTAMPTZ,
+  mfa_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+  mfa_secret_enc TEXT,
+  status TEXT NOT NULL DEFAULT 'active',
+  failed_login_count INTEGER NOT NULL DEFAULT 0,
+  locked_until TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash TEXT PRIMARY KEY,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  ip_hash TEXT,
+  user_agent TEXT,
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_seen_at TIMESTAMPTZ,
+  revoked_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
+
+CREATE TABLE IF NOT EXISTS wallets (
+  id UUID PRIMARY KEY,
+  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  owner_type TEXT NOT NULL CHECK (owner_type IN ('user', 'system')),
+  code TEXT NOT NULL UNIQUE,
+  currency TEXT NOT NULL CHECK (currency IN ('HTG', 'USD')),
+  available_balance BIGINT NOT NULL DEFAULT 0,
+  reserved_balance BIGINT NOT NULL DEFAULT 0 CHECK (reserved_balance >= 0),
+  status TEXT NOT NULL DEFAULT 'active',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (user_id, currency),
+  CONSTRAINT chk_user_wallet_non_negative CHECK (owner_type = 'system' OR available_balance >= 0)
+);
+
+CREATE TABLE IF NOT EXISTS financial_transactions (
+  id UUID PRIMARY KEY,
+  idempotency_key TEXT NOT NULL UNIQUE,
+  type TEXT NOT NULL CHECK (type IN ('DEPOSIT','FX_CONVERSION','CARD_TOPUP','REFUND','FEE','ADMIN_ADJUSTMENT')),
+  status TEXT NOT NULL DEFAULT 'posted',
+  user_id UUID NOT NULL REFERENCES users(id),
+  from_wallet_id UUID REFERENCES wallets(id),
+  to_wallet_id UUID REFERENCES wallets(id),
+  amount_minor BIGINT NOT NULL CHECK (amount_minor > 0),
+  currency TEXT NOT NULL,
+  fx_quote_id UUID,
+  provider TEXT,
+  provider_ref TEXT,
+  metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Écritures immuables : une transaction = exactement 2 jambes (DEBIT/CREDIT).
+CREATE TABLE IF NOT EXISTS ledger_entries (
+  id UUID PRIMARY KEY,
+  transaction_id UUID NOT NULL REFERENCES financial_transactions(id),
+  wallet_id UUID NOT NULL REFERENCES wallets(id),
+  direction TEXT NOT NULL CHECK (direction IN ('DEBIT','CREDIT')),
+  amount_minor BIGINT NOT NULL CHECK (amount_minor > 0),
+  currency TEXT NOT NULL,
+  balance_after BIGINT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (transaction_id, wallet_id, direction)
+);
+CREATE INDEX IF NOT EXISTS idx_ledger_wallet ON ledger_entries(wallet_id, created_at DESC);
+
+CREATE OR REPLACE FUNCTION forbid_ledger_mutation() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE EXCEPTION 'ledger_entries is append-only';
+END; $$;
+DROP TRIGGER IF EXISTS trg_ledger_no_update ON ledger_entries;
+CREATE TRIGGER trg_ledger_no_update BEFORE UPDATE ON ledger_entries FOR EACH ROW EXECUTE FUNCTION forbid_ledger_mutation();
+DROP TRIGGER IF EXISTS trg_ledger_no_delete ON ledger_entries;
+CREATE TRIGGER trg_ledger_no_delete BEFORE DELETE ON ledger_entries FOR EACH ROW EXECUTE FUNCTION forbid_ledger_mutation();
+
+CREATE TABLE IF NOT EXISTS audit_logs (
+  id UUID PRIMARY KEY,
+  actor_user_id UUID REFERENCES users(id),
+  action TEXT NOT NULL,
+  target_type TEXT,
+  target_id TEXT,
+  ip_hash TEXT,
+  user_agent TEXT,
+  metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+DROP TRIGGER IF EXISTS trg_audit_no_update ON audit_logs;
+CREATE TRIGGER trg_audit_no_update BEFORE UPDATE ON audit_logs FOR EACH ROW EXECUTE FUNCTION forbid_ledger_mutation();
+DROP TRIGGER IF EXISTS trg_audit_no_delete ON audit_logs;
+CREATE TRIGGER trg_audit_no_delete BEFORE DELETE ON audit_logs FOR EACH ROW EXECUTE FUNCTION forbid_ledger_mutation();
+
+CREATE TABLE IF NOT EXISTS fx_rates (
+  id UUID PRIMARY KEY,
+  base_currency TEXT NOT NULL,
+  quote_currency TEXT NOT NULL,
+  rate_micro BIGINT NOT NULL CHECK (rate_micro > 0),
+  source TEXT NOT NULL,
+  margin_bps INTEGER NOT NULL DEFAULT 0 CHECK (margin_bps >= 0),
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_by UUID REFERENCES users(id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS fx_quotes (
+  id UUID PRIMARY KEY,
+  user_id UUID NOT NULL REFERENCES users(id),
+  base_currency TEXT NOT NULL,
+  quote_currency TEXT NOT NULL,
+  amount_in_minor BIGINT NOT NULL CHECK (amount_in_minor > 0),
+  amount_out_minor BIGINT NOT NULL CHECK (amount_out_minor > 0),
+  rate_micro BIGINT NOT NULL CHECK (rate_micro > 0),
+  source TEXT NOT NULL,
+  margin_bps INTEGER NOT NULL,
+  fee_minor BIGINT NOT NULL DEFAULT 0,
+  expires_at TIMESTAMPTZ NOT NULL,
+  accepted_transaction_id UUID,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS fee_config (
+  code TEXT PRIMARY KEY,
+  label TEXT NOT NULL,
+  amount_minor BIGINT NOT NULL DEFAULT 0 CHECK (amount_minor >= 0),
+  percent_bps INTEGER NOT NULL DEFAULT 0 CHECK (percent_bps >= 0),
+  currency TEXT NOT NULL,
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  updated_by UUID REFERENCES users(id),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS deposit_requests (
+  id UUID PRIMARY KEY,
+  user_id UUID NOT NULL REFERENCES users(id),
+  provider TEXT NOT NULL,
+  amount_minor BIGINT NOT NULL CHECK (amount_minor > 0),
+  currency TEXT NOT NULL,
+  status TEXT NOT NULL,
+  provider_ref TEXT,
+  idempotency_key TEXT NOT NULL UNIQUE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS webhook_events (
+  id UUID PRIMARY KEY,
+  provider TEXT NOT NULL,
+  event_id TEXT NOT NULL,
+  status TEXT NOT NULL,
+  error TEXT,
+  received_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (provider, event_id)
+);
+
+-- Comptes système de compensation et de revenus.
+INSERT INTO wallets (id, owner_type, code, currency) VALUES
+  ('00000000-0000-4000-8000-000000000001', 'system', 'SYSTEM_CLEARING_HTG', 'HTG'),
+  ('00000000-0000-4000-8000-000000000002', 'system', 'SYSTEM_CLEARING_USD', 'USD'),
+  ('00000000-0000-4000-8000-000000000003', 'system', 'SYSTEM_REVENUE_USD', 'USD'),
+  ('00000000-0000-4000-8000-000000000004', 'system', 'SYSTEM_CARD_FUNDING_USD', 'USD')
+ON CONFLICT (code) DO NOTHING;

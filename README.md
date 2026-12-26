@@ -1,209 +1,164 @@
 # Paystone
 
-**Paystone** est une application web (interface 100 % française) qui permet de créer et de piloter des cartes bancaires virtuelles : cartes **réutilisables** ou **à usage unique**, plafonds par paiement et mensuels, gel/réactivation, annulation, révélation des coordonnées pendant 30 secondes et suivi des paiements.
+**Paystone** est une base logicielle Fintech (interface 100 % française) partie du marché haïtien : comptes sécurisés, portefeuilles numériques HTG/USD, ledger comptable à double entrée, conversion de devises traçable, cartes virtuelles et fondations d'intégration des moyens de paiement locaux (MonCash, NatCash) et d'émetteurs de cartes (Freda Pay, Stripe Issuing).
 
-L’application fonctionne immédiatement en **mode démo** (sans aucune configuration) et sait basculer sur une intégration **Stripe Issuing** réelle (mode test ou production) via une simple clé API.
+> **État réel et honnête.** Le MVP de cartes virtuelles fonctionne (démo locale ou Stripe Issuing en mode test). Les portefeuilles, le ledger à double entrée, la conversion HTG/USD, le MFA, le RBAC, la limitation de débit et le journal d'audit sont **opérationnels en base locale**. **Aucun fonds réel n'est traité** : MonCash, NatCash et Freda Pay sont des adaptateurs explicitement **non opérationnels** tant que leur documentation, leurs accès et leur validation contractuelle/réglementaire n'ont pas été obtenus. Ce dépôt ne constitue pas une déclaration de conformité réglementaire ni PCI-DSS.
 
-Palette de marque : noir jet `#000000`, blanc `#ffffff`, orange flamme `#fe5101`.
+Palette de marque actuelle : noir jet `#000000`, blanc `#ffffff`, orange flamme `#fe5101` (`plans.md` conservé tel quel). Une nouvelle identité (bleu nuit / or champagne / ivoire / ardoise) est prévue mais **non appliquée** à ce stade.
 
 ---
 
 ## Démarrage rapide
 
-Prérequis :
-
-- **Node.js ≥ 22.13** (testé sur Node 22.17) — la base locale utilise le module natif `node:sqlite`.
-- **pnpm** (testé avec pnpm 10).
+Prérequis : **Node.js ≥ 22.13** (`node:sqlite`), **pnpm**.
 
 ```bash
 pnpm install
 pnpm dev
 ```
 
-Ouvrez ensuite <http://localhost:3000>.
-
-Aucune variable d’environnement n’est nécessaire pour démarrer : sans clé Stripe, Paystone tourne en **mode démo**. Créez un compte depuis `/inscription`, complétez votre profil émetteur (bouton « Remplir avec un exemple »), puis émettez votre première carte et simulez un paiement.
-
-### Scripts
+<http://localhost:3000> — sans configuration, Paystone démarre en **mode démo** : créez un compte, complétez le profil émetteur, émettez une carte et simulez un paiement. Un compte est crédité automatiquement de portefeuilles vides `HTG` et `USD` à l'inscription.
 
 | Commande | Rôle |
 | --- | --- |
-| `pnpm dev` | Serveur de développement Next.js |
-| `pnpm build` | Build de production |
-| `pnpm start` | Démarre le build de production |
-| `pnpm lint` | Analyse ESLint |
-| `pnpm typecheck` | Vérification TypeScript (`tsc --noEmit`) |
+| `pnpm dev` | Serveur de développement |
+| `pnpm build` / `pnpm start` | Build et serveur de production |
+| `pnpm typecheck` | `tsc --noEmit` |
+| `pnpm lint` | ESLint |
+| `pnpm test` | Tests automatisés Vitest (ledger, TOTP, sécurité) |
+| `PAYSTONE_ADMIN_EMAIL=… node scripts/bootstrap-admin.mjs` | Promouvoir un compte existant en administrateur |
 
 ---
 
-## Les trois modes de fonctionnement
-
-Le mode est déduit de `STRIPE_SECRET_KEY` au démarrage du serveur :
-
-| `STRIPE_SECRET_KEY` | Mode | Cartes | Paiements | Simulation de paiement |
-| --- | --- | --- | --- | --- |
-| vide | **Démo** | Simulées, stockées dans SQLite (numéros Luhn valides) | Fictifs, stockés dans SQLite | Oui (simulateur local) |
-| `sk_test_…` / `rk_test_…` | **Stripe · Mode test** | Émises par Stripe Issuing (sandbox) | Autorisations de test Stripe | Oui (helpers de test Stripe) |
-| `sk_live_…` / `rk_live_…` | **Stripe · Production** | Réelles | Réels | Non (désactivée) |
-
-Le mode actif est affiché dans la barre latérale du tableau de bord et sur la page « Profil émetteur ».
-
-> **Changement de mode sans perdre ses données.** Les profils émetteurs, cartes et transactions sont rangés par mode dans la base SQLite (`demo` d’un côté, `stripe` de l’autre). Le compte utilisateur, lui, est commun : vous pouvez donc tester le mode démo, puis ajouter une clé Stripe et retrouver un espace Stripe vierge (avec votre profil émetteur à recréer), sans que les cartes de démo n’apparaissent ni ne gênent l’émission Stripe. Il suffit de redémarrer le serveur après avoir modifié `STRIPE_SECRET_KEY`.
-
-### Mode démo
-
-- Toutes les données restent locales, dans `data/paystone.db` (fichier SQLite, ignoré par Git).
-- Les cartes simulées ont un numéro à 16 chiffres avec clé de Luhn valide, un CVC et une date d’expiration à 3 ans.
-- Une carte réutilisable reçoit automatiquement quelques paiements fictifs (Netflix, Uber Eats, Amazon…) dans la limite de ses plafonds et du mois en cours.
-- Le simulateur reproduit les règles : carte gelée → refus « Carte gelée » ; plafond par paiement ou mensuel dépassé → refus ; carte à usage unique → annulation automatique après le premier paiement accepté.
-
-### Mode Stripe (test ou production)
-
-1. Copiez `.env.example` en `.env.local`.
-2. Renseignez `STRIPE_SECRET_KEY` avec une clé secrète Stripe (`sk_test_…` pour le sandbox, `sk_live_…` pour la production — les clés restreintes `rk_…` sont aussi acceptées).
-3. Vérifiez `NEXT_PUBLIC_CARD_CURRENCY` (`eur`, `usd` ou `gbp`) : la devise doit correspondre à la région de votre programme Stripe Issuing.
-4. Redémarrez le serveur (`pnpm dev` ou `pnpm build && pnpm start`).
-
-> **Important — activation Stripe Issuing.** Émettre des cartes suppose un compte Stripe avec **Stripe Issuing activé** et un programme compatible avec votre pays et la devise choisie. La création d’un cardholder peut demander des informations supplémentaires (`requirements.past_due`) : la page « Profil émetteur » les affiche le cas échéant.
-
-Aucune dépendance au SDK Stripe n’est nécessaire : `src/lib/issuing/stripe.ts` est un petit client REST typé (requêtes `fetch` côté serveur uniquement, encodage `clé[sous-clé]=valeur`, en-tête `Stripe-Version` par défaut `2026-12-16.endive`, surchargeable via `STRIPE_API_VERSION`).
-
-#### Ce qui est délégué à Stripe Issuing
-
-- **Création du cardholder** : `POST /v1/issuing/cardholders` (type `individual`, identité, date de naissance, adresse, téléphone, acceptation des conditions avec date/IP/user-agent).
-- **Émission des cartes** : `POST /v1/issuing/cards` (cartes virtuelles `virtual`, devise, statut `active`).
-  - Plafond par paiement → `spending_controls.spending_limits` avec `interval=per_authorization`.
-  - Plafond mensuel → `spending_controls.spending_limits` avec `interval=monthly`.
-  - Carte à usage unique → `lifecycle_controls.cancel_after.payment_count=1` : Stripe annule lui-même la carte après le premier paiement.
-  - Sans plafond personnalisé, Stripe applique les limites par défaut de votre programme (généralement 500 USD/jour) ; l’interface le rappelle dans les formulaires.
-- **Révélation** : `GET /v1/issuing/cards/{id}?expand[]=number&expand[]=cvc`. **Le numéro complet et le CVC ne sont jamais enregistrés en base en mode Stripe** ; ils sont demandés à Stripe au moment de l’affichage puis oubliés dès que le compte à rebours de 30 secondes est terminé.
-- **Gel / réactivation / annulation** : `POST /v1/issuing/cards/{id}` avec `status=active|inactive|canceled`.
-- **Plafonds** : mise à jour via `spending_controls[spending_limits]` ; l’envoi d’une liste vide retire les plafonds personnalisés.
-- **Transactions** : lecture de `GET /v1/issuing/authorizations?cardholder=…` (100 dernières autorisations). Les statuts et motifs de refus sont traduits en français (carte gelée, plafond dépassé, carte annulée, etc.).
-- **Simulation (mode test uniquement)** : `POST /v1/test_helpers/issuing/authorizations` puis capture via `POST /v1/test_helpers/issuing/authorizations/{id}/capture`.
-
-#### Synchronisation
-
-Paystone n’utilise pas encore de webhooks. Les cartes sont resynchronisées avec Stripe (`GET /v1/issuing/cards`) et les exigences du cardholder rafraîchies à chaque chargement des pages du tableau de bord. Les cartes créées directement dans le dashboard Stripe avec le même cardholder sont importées automatiquement. Les autorisations sont lues à la volée.
-
-#### Limites connues de l’intégration Stripe
-
-- **Pas de webhooks** : les événements Stripe (autorisation, remboursement, mise à jour KYC) ne sont reflétés qu’au prochain chargement d’une page.
-- **Pas de pagination** au-delà de 100 cartes / 100 autorisations (une seule page Stripe).
-- **Cardholder non modifiable** depuis Paystone : en cas de changement d’adresse ou de pièce d’identité, passez par le dashboard Stripe.
-- **Pas de carte physique**, pas de 3-D Secure, pas de remboursement déclenché depuis l’interface.
-- **Production** : Paystone est une démonstration technique. Avant une mise en production réelle, ajoutez HTTPS, une gestion de secrets robuste, des webhooks signés, une limitation de débit, une base de données serveur (PostgreSQL…) et les mentions légales/PCI adaptées. N’exposez jamais `STRIPE_SECRET_KEY` côté client.
-
----
-
-## Variables d’environnement
-
-| Variable | Défaut | Description |
-| --- | --- | --- |
-| `STRIPE_SECRET_KEY` | *(vide)* | Clé secrète Stripe. Vide → mode démo. `sk_test_…`/`rk_test_…` → sandbox. `sk_live_…`/`rk_live_…` → production. |
-| `NEXT_PUBLIC_CARD_CURRENCY` | `eur` | Devise des cartes et de l’affichage (`eur`, `usd`, `gbp`). Détermine aussi les exemples de profil émetteur (France, États-Unis, Royaume-Uni). |
-| `STRIPE_API_VERSION` | `2026-12-16.endive` | Version d’API envoyée dans l’en-tête `Stripe-Version`. |
-| `PAYSTONE_DB_PATH` | `./data/paystone.db` | Chemin du fichier SQLite local. |
-
----
-
-## Fonctionnalités
-
-- **Landing page** publique (hero, fonctionnalités, étapes, sécurité, FAQ, CTA).
-- **Comptes** : inscription, connexion, déconnexion. Mots de passe hachés avec `scrypt` (sel aléatoire), sessions opaques stockées en base (hash SHA-256 uniquement) et cookie `httpOnly` valable 30 jours.
-- **Tableau de bord** : statistiques du mois (dépenses, cartes actives, paiements acceptés/refusés), graphique des 7 derniers jours, état du profil émetteur, cartes et dernières transactions.
-- **Mes cartes** : grille de cartes (visuel réaliste adaptatif), création (nom, type, plafonds optionnels), état `Active / Gelée / Annulée / Utilisée`.
-- **Détail d’une carte** :
-  - révélation des informations à la demande avec compte à rebours de 30 secondes et copie en un clic ;
-  - gel / réactivation ;
-  - modification des plafonds par paiement et mensuel (vide = aucun plafond) ;
-  - annulation définitive avec confirmation ;
-  - simulation de paiement (mode démo et mode test Stripe) avec présélections marchands ou marchand personnalisé ;
-  - plafonds, dépenses du mois, informations et historique de la carte.
-- **Transactions** : historique groupé par jour, filtrable par carte, avec statut (accepté, en attente, refusé + motif, remboursé).
-- **Profil émetteur** : formulaire cardholder (identité, adresse, pays), bouton « Remplir avec un exemple » adapté à la devise, acceptation des conditions, récapitulatif et exigences Stripe.
-- **UI** : thème sombre, palette stricte noir / blanc / orange flamme, responsive (tiroir mobile), toasts Sonner aux couleurs de la marque, animations respectant `prefers-reduced-motion`.
-
----
-
-## Structure du projet
+## Architecture modulaire
 
 ```text
-Paystone/
-├─ data/                          # base SQLite locale (créée à la demande, ignorée par Git)
-├─ plans.md                       # palette de marque (fichier d'origine, non modifié)
-├─ logo/                          # visuels de marque fournis (logo-paystone.png et variante sans fond)
-├─ public/logo-paystone-mark.png   # marque recadrée pour l'interface, fond noir fondu (screen)
-├─ src/
-│  ├─ app/
-│  │  ├─ page.tsx                 # landing page
-│  │  ├─ layout.tsx / globals.css / icon.png / not-found.tsx
-│  │  ├─ connexion/ inscription/  # pages d'authentification
-│  │  ├─ dashboard/
-│  │  │  ├─ layout.tsx            # vérifie la session + coque (sidebar, topbar)
-│  │  │  ├─ page.tsx              # vue d'ensemble
-│  │  │  ├─ cartes/page.tsx       # liste des cartes
-│  │  │  ├─ cartes/[id]/page.tsx  # détail d'une carte
-│  │  │  ├─ transactions/page.tsx # historique
-│  │  │  └─ profil/page.tsx       # profil émetteur
-│  │  └─ api/
-│  │     ├─ auth/register|login|logout
-│  │     ├─ cardholder            # POST création du cardholder
-│  │     ├─ cards                 # POST création d'une carte
-│  │     ├─ cards/[id]            # PATCH statut/plafonds, DELETE annulation
-│  │     ├─ cards/[id]/reveal     # POST révélation numéro + CVC
-│  │     └─ simulate              # POST simulation de paiement
-│  ├─ components/                 # UI (VirtualCard, dashboard, formulaires, dialogues…)
-│  └─ lib/
-│     ├─ db.ts                    # node:sqlite (schéma auto-migré, WAL, clés étrangères)
-│     ├─ auth.ts                  # scrypt, sessions, cookie
-│     ├─ validation.ts            # schémas zod
-│     ├─ portfolio.ts             # chargement agrégé (cartes, transactions, cardholder)
-│     ├─ catalog.ts / format.ts / limits.ts / test-data.ts / transactions.ts
-│     └─ issuing/
-│        ├─ service.ts            # couche métier unique (démo ou Stripe)
-│        ├─ stripe.ts             # client REST Stripe typé
-│        └─ errors.ts
-├─ .env.example
-├─ next.config.ts / tailwind.config.ts / postcss.config.mjs / eslint.config.mjs / tsconfig.json
-└─ package.json
+src/modules/
+├─ identity/        # (socle dans src/lib/auth.ts) comptes, sessions, MFA, KYC à venir
+├─ wallet/          # portefeuilles HTG/USD (disponible / réservé)
+├─ ledger/          # double entrée immuable, idempotence, réconciliation
+├─ exchange/        # devis HTG→USD figés, taux et marge administrés
+├─ pricing/         # configuration des frais, ventilation des revenus
+├─ payments/        # adaptateurs MonCash / NatCash + webhooks signés (non opérationnels)
+├─ cards/providers/ # interface CardIssuer : StripeIssuingAdapter, FredaPayIssuer (stub)
+├─ admin/           # vue d'ensemble, réconciliation, taux, frais, ajustements
+└─ platform/        # pool PostgreSQL optionnel (DATABASE_URL)
 ```
 
-### Base de données
+Chaque prestataire financier est derrière une interface (`PaymentProvider`, `CardIssuer`) : changer d'émetteur ou de moyen de paiement ne requiert pas de réécrire le domaine ni le ledger.
 
-SQLite via `node:sqlite` (`DatabaseSync`), fichier `data/paystone.db`, mode WAL et clés étrangères activées. Le schéma est créé automatiquement au premier accès :
+### Ledger comptable à double entrée
 
-- `users`, `sessions` — comptes et sessions ;
-- `cardholders` — profil émetteur par utilisateur et par mode (`demo` ou `stripe`) : identifiant Stripe ou simulé + payload JSON ;
-- `cards` — métadonnées des cartes (mode, libellé, type, 4 derniers chiffres, expiration, statut, plafonds) ;
-- `demo_card_secrets` — **mode démo uniquement** : numéro complet et CVC simulés ;
-- `demo_transactions` — **mode démo uniquement** : paiements fictifs.
+- Aucune opération ne modifie un solde sans écritures `DEBIT`/`CREDIT` équilibrées dans la même transaction `BEGIN IMMEDIATE`.
+- `financial_transactions.idempotency_key` **UNIQUE** : un webhook, un devis ou un ajustement rejoué ne peut jamais débiter/créditer deux fois.
+- `ledger_entries` et `audit_logs` sont **append-only** (déclencheurs SQLite `BEFORE UPDATE/DELETE` et triggers PostgreSQL).
+- `reconcileLedger()` vérifie l'équilibre de chaque transaction et la concordance de chaque solde avec le sommier.
+- Les portefeuilles utilisateurs ont une contrainte `available_balance >= 0` ; les comptes système (`SYSTEM_CLEARING_HTG`, `SYSTEM_CLEARING_USD`, `SYSTEM_REVENUE_USD`, `SYSTEM_CARD_FUNDING_USD`) servent de contrepartie et de réconciliation.
 
-Pour repartir de zéro en mode démo : supprimez le dossier `data/` puis redémarrez le serveur.
+### Portefeuille & conversion HTG/USD
 
-### API interne
+- Chaque utilisateur possède un portefeuille `HTG` et un portefeuille `USD` avec identifiant unique, devise, solde disponible, solde réservé, statut et date de création.
+- **Aucun taux n'est inventé.** Tant qu'un administrateur n'a pas enregistré un taux (`source` + `rate_micro` + `margin_bps`), `POST /api/exchange/quote` répond `503 rate_unavailable`.
+- Le devis fige pendant 15 minutes le montant exact en USD que l'utilisateur recevra (taux, source, horodatage, marge, frais). La confirmation exécute une conversion atomique à deux jambes et marque le devis comme consommé (anti-réutilisation).
 
-Toutes les routes renvoient `{ ok: true, data }` ou `{ ok: false, error, fieldErrors? }`.
+### Dépôts MonCash / NatCash
 
-| Méthode | Route | Rôle |
-| --- | --- | --- |
-| `POST` | `/api/auth/register` | Crée un compte et ouvre une session |
-| `POST` | `/api/auth/login` | Connexion |
-| `POST` | `/api/auth/logout` | Déconnexion |
-| `POST` | `/api/cardholder` | Crée le profil émetteur (Stripe ou simulé) |
-| `POST` | `/api/cards` | Émet une carte virtuelle |
-| `PATCH` | `/api/cards/:id` | Modifie le statut (`active`/`inactive`) et/ou les plafonds |
-| `DELETE` | `/api/cards/:id` | Annule définitivement la carte |
-| `POST` | `/api/cards/:id/reveal` | Révèle numéro, expiration et CVC |
-| `POST` | `/api/simulate` | Simule un paiement (démo / test Stripe uniquement) |
+Le flux implémenté exige, dans cet ordre : demande serveur avec clé d'idempotence → paiement utilisateur chez le prestataire → **webhook avec signature vérifiée** → anti-rejeu via `webhook_events` → **vérification auprès du prestataire** → écriture idempotente au ledger → crédit du portefeuille. **Un dépôt n'est jamais crédité sur une capture d'écran ou une affirmation du client.**
+
+Les adaptateurs `MonCashProvider` et `NatCashProvider` lèvent `503 provider_not_configured` avec la liste exacte des prérequis (documentation officielle, identifiants, secret de signature, KYC marchand, sandbox). Aucun endpoint ni paramètre n'a été inventé.
+
+### Cartes virtuelles et émetteurs
+
+- Types `reusable` et `single_use` ; plafonds par paiement et mensuels en centimes (1 € – 50 000 €).
+- Révélation à la demande (30 s, `Cache-Control: no-store`) : **aucun PAN/CVC n'est stocké en base**, y compris en mode démo (dérivation HMAC déterministe à partir de `PAYSTONE_MASTER_KEY`, table `demo_card_secrets` supprimée par la migration 2).
+- `FredaPayIssuer` : interface prête, **non opérationnelle** sans contrat ni documentation technique.
+- `StripeIssuingAdapter` : réutilise le client REST `src/lib/issuing/stripe.ts`. L'émission avec `sk_live_`/`rk_live_` est **bloquée par défaut** (`503 live_issuing_not_allowed`) jusqu'à validation de l'éligibilité géographique/contractuelle et `PAYSTONE_ALLOW_STRIPE_LIVE=1`.
+
+| `STRIPE_SECRET_KEY` | Mode | Cartes | Paiements |
+| --- | --- | --- | --- |
+| vide | Démo | Simulées (Luhn valide, dérivées) | Fictifs (`demo_transactions`) |
+| `sk_test_…` / `rk_test_…` | Stripe · Mode test | Émises par Stripe Issuing sandbox | Autorisations de test Stripe |
+| `sk_live_…` / `rk_live_…` | Stripe · Production | **Bloqué** sans `PAYSTONE_ALLOW_STRIPE_LIVE=1` | Simulation désactivée |
+
+> Les profils, cartes et transactions sont séparés par mode (`demo` / `stripe`) dans la base, même si les comptes sont communs.
 
 ---
 
-## Dépannage
+## Sécurité
 
-- **`ExperimentalWarning: SQLite is an experimental feature`** : message Normal de Node.js 22 lié à `node:sqlite`, sans effet sur le fonctionnement.
-- **Le mode affiché ne change pas** : le mode est lu côté serveur ; redémarrez `pnpm dev` / `pnpm start` après modification de `.env.local`.
-- **Erreur Stripe `Invalid API Key`** : vérifiez la clé et l’absence d’espaces dans `.env.local`.
-- **Erreur Stripe liée à la devise ou au pays** : `NEXT_PUBLIC_CARD_CURRENCY` doit correspondre au programme Stripe Issuing ; les paramètres `NEXT_PUBLIC_*` sont figés au moment du build pour `pnpm start` (relancez `pnpm build` après modification).
-- **Les informations de carte ne s’affichent pas en mode Stripe** : la révélation n’est possible que pour une carte virtuelle non annulée ; vérifiez aussi que l’accès réseau à `api.stripe.com` est autorisé côté serveur.
-- **Réinitialiser les données** : supprimez `data/paystone.db` (et les fichiers `-wal` / `-shm` associés) puis redémarrez.
+- **Authentification** : `scrypt` avec sel aléatoire + `timingSafeEqual` ; hash factice exécuté en cas d'e-mail inconnu (anti-énumération par timing) ; limitation de débit persistante (IP + compte) ; verrouillage de compte après 5 échecs ; contrôle d'origine `Origin` sur les mutations ; cookies `httpOnly` + `SameSite=Strict` + `Secure` en production ; révocation par appareil ou globale.
+- **MFA TOTP (RFC 6238)** : `/api/auth/mfa/setup|enable|disable`, step-up obligatoire sur révélation de carte, conversion, dépôt et actions administratives lorsque activé.
+- **E-mail vérifié** : jetons horodatés et endpoint de validation ; **aucun SMTP n'est intégré** (le jeton n'est renvoyé qu'en test ou avec `PAYSTONE_EXPOSE_VERIFICATION_TOKEN=1`, et `delivered: false`).
+- **RBAC** : rôle `user` / `admin` ; `requireRole` sur l'espace `/admin` et toutes les routes `/api/admin/*` ; promotion explicite via `scripts/bootstrap-admin.mjs`, journalisée.
+- **Journal d'audit** immuable : authentification, cartes, révélation, ledger, taux, frais, accès admin ; IP hachée HMAC et champs sensibles masqués (`[redacted]`).
+- **PII** : données du profil émetteur chiffrées en AES-256-GCM au repos ; clé maîtresse via `PAYSTONE_MASTER_KEY` (KMS en production).
+- **En-têtes HTTP** : `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `Cache-Control: no-store` sur `/api/*`, HSTS optionnel.
+
+> **Conformité** : le KYC/KYB documentaire, les contrôles AML/sanctions, les obligations réglementaires haïtiennes et la certification PCI-DSS ne sont **pas** couverts par l'implémentation technique actuelle et doivent faire l'objet d'un programme dédié avec des partenaires agréés.
+
+---
+
+## Base de données & PostgreSQL
+
+Par défaut, la base locale utilise `node:sqlite` avec **migrations versionnées** (`schema_migrations`, `src/lib/db.ts`) et transactions `BEGIN IMMEDIATE`. La cible de production est **PostgreSQL** : le schéma complet est fourni dans `db/migrations/001_init.sql` (contraintes `CHECK`, `JSONB`, triggers d'immutabilité, comptes système) et le pool `pg` dans `src/modules/platform/db-postgres.ts` (`DATABASE_URL`). Ce choix est motivé par la concurrence transactionnelle, la réplication/PITR et la montée en charge d'un ledger — pas par une mode.
+
+---
+
+## Administration
+
+Espace distinct `/admin`, réservé au rôle `admin` :
+
+- réconciliation comptable et comptes système ;
+- configuration du taux HTG/USD (valeur, source, marge) et des frais ;
+- journal d'audit et demande de dépôts ;
+- ajustements administratifs **uniquement par écritures ledger**, avec motif obligatoire et audit.
+
+Promotion d'un compte :
+
+```bash
+PAYSTONE_ADMIN_EMAIL=vous@exemple.fr PAYSTONE_DB_PATH=./data/paystone.db node scripts/bootstrap-admin.mjs
+```
+
+---
+
+## Variables d'environnement
+
+Voir `.env.example` pour la liste complète et commentée : `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_CARD_CURRENCY`, `STRIPE_API_VERSION`, `PAYSTONE_ALLOW_STRIPE_LIVE`, `PAYSTONE_DB_PATH`, `DATABASE_URL`, `PAYSTONE_MASTER_KEY`, `PAYSTONE_SECURE_COOKIES`, `PAYSTONE_INSECURE_HTTP`, `PAYSTONE_HSTS`, `PAYSTONE_TRUST_PROXY`, `PAYSTONE_PUBLIC_HOST`, `PAYSTONE_TRUSTED_ORIGINS`, `PAYSTONE_REQUIRE_EMAIL_VERIFICATION`, `PAYSTONE_EXPOSE_VERIFICATION_TOKEN`, `PAYSTONE_ENABLE_MONCASH`/`NATCASH` et leurs secrets.
+
+---
+
+## API principale
+
+| Méthode | Route | Description |
+| --- | --- | --- |
+| POST | `/api/auth/register`, `/api/auth/login`, `/api/auth/logout` | Comptes, sessions, limitation de débit |
+| POST | `/api/auth/mfa/setup\|enable\|disable` | Authentification TOTP |
+| GET / DELETE | `/api/auth/sessions` | Appareils et révocation |
+| POST | `/api/auth/verification-token`, `/api/auth/verify-email` | Vérification d'e-mail (sans SMTP) |
+| GET | `/api/wallet` | Portefeuilles, taux, frais, écritures |
+| POST | `/api/exchange/quote`, `/api/exchange/convert` | Devis figé et conversion atomique |
+| GET / POST | `/api/deposits` | Demandes de dépôt (prestataires non configurés) |
+| POST | `/api/webhooks/[provider]` | Webhook signé + vérification fournisseur |
+| POST | `/api/cardholder`, `/api/cards` | Profil émetteur et cartes |
+| PATCH / DELETE | `/api/cards/[id]` | Gel, plafonds, annulation |
+| POST | `/api/cards/[id]/reveal` | Révélation (step-up MFA, `no-store`) |
+| POST | `/api/simulate` | Simulation (démo / test Stripe) |
+| GET | `/api/admin/overview` | Réconciliation, audit, taux, frais (admin) |
+| POST | `/api/admin/fx-rates`, `/api/admin/fees`, `/api/admin/adjustments` | Administration journalisée |
+
+---
+
+## Tests
+
+`pnpm test` exécute 15 tests Vitest : vecteurs RFC 6238 du TOTP, atomicité/idempotence/immutabilité du ledger, réconciliation, conversion HTG→USD avec et sans taux, limitation de débit, dérivation des secrets de démo (Luhn), verrouillage de compte et RBAC.
+
+Une vérification fonctionnelle de bout en bout sur build de production couvre en outre 45 contrôles (sécurité HTTP, origine, force brute, MFA, e-mail, sessions, administration, conversion, réconciliation, pages).
+
+---
+
+## Limites connues
+
+- Pas de webhooks Stripe opérationnels : les cartes et autorisations Stripe sont synchronisées au chargement des pages (100 derniers enregistrements, sans pagination).
+- Pas de SMTP, pas de KYC/AML, pas de recharge de carte depuis le portefeuille (les adaptateurs de financement carte ne sont pas encore branchés à un émetteur compatible).
+- Les paiements fictifs de démo (`seedDemoTransactions`) ne doivent jamais être activés en production.
+- La nouvelle palette Fintech (bleu nuit / or champagne / ivoire / ardoise) n'est pas encore appliquée.

@@ -81,7 +81,7 @@ export default async function CardDetailPage({ params }: { params: Promise<{ id:
       <div className="grid gap-6 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)] lg:items-start xl:gap-8">
         {/* Carte + actions */}
         <div className="space-y-4">
-          <CardDetailPanel card={card} mode={mode} />
+          <CardDetailPanel card={card} mode={mode} mfaEnabled={user.mfaEnabled} />
           <p className="flex items-start gap-2 px-1 text-[11px] leading-relaxed text-white/35">
             <ShieldCheck className="mt-px h-3.5 w-3.5 shrink-0 text-white/30" aria-hidden="true" />
             {mode === "demo"

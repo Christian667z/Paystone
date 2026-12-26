@@ -2,11 +2,16 @@ export type CardKind = "reusable" | "single_use";
 export type CardStatus = "active" | "inactive" | "canceled";
 export type TransactionStatus = "captured" | "pending" | "declined" | "refunded";
 
+export type UserRole = "user" | "admin";
+
 export interface UserDTO {
   id: string;
   email: string;
   name: string;
   createdAt: string;
+  role: UserRole;
+  emailVerifiedAt: string | null;
+  mfaEnabled: boolean;
 }
 
 export interface CardholderAddress {
