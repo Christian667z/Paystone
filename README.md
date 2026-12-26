@@ -132,10 +132,12 @@ Paystone n’utilise pas encore de webhooks. Les cartes sont resynchronisées av
 Paystone/
 ├─ data/                          # base SQLite locale (créée à la demande, ignorée par Git)
 ├─ plans.md                       # palette de marque (fichier d'origine, non modifié)
+├─ logo/                          # visuels de marque fournis (logo-paystone.png et variante sans fond)
+├─ public/logo-paystone-mark.png   # marque recadrée pour l'interface, fond noir fondu (screen)
 ├─ src/
 │  ├─ app/
 │  │  ├─ page.tsx                 # landing page
-│  │  ├─ layout.tsx / globals.css / icon.svg / not-found.tsx
+│  │  ├─ layout.tsx / globals.css / icon.png / not-found.tsx
 │  │  ├─ connexion/ inscription/  # pages d'authentification
 │  │  ├─ dashboard/
 │  │  │  ├─ layout.tsx            # vérifie la session + coque (sidebar, topbar)

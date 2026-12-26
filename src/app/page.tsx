@@ -126,7 +126,7 @@ export default function LandingPage() {
       {/* ================================ NAV ================================ */}
       <header className="fixed inset-x-0 top-0 z-50 border-b border-white/[0.06] bg-black/65 backdrop-blur-xl">
         <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between gap-2 px-4 sm:gap-4 sm:px-8">
-          <PaystoneLogo markClassName="h-7 w-7 sm:h-8 sm:w-8" wordmarkClassName="text-[17px] sm:text-[19px]" />
+          <PaystoneLogo markClassName="h-7 sm:h-8" wordmarkClassName="text-[17px] sm:text-[19px]" />
           <nav className="hidden items-center gap-1 md:flex" aria-label="Navigation principale">
             {NAV_LINKS.map((link) => (
               <a
@@ -628,7 +628,7 @@ export default function LandingPage() {
                 aria-hidden="true"
               />
               <div className="absolute inset-0 bg-dots opacity-[0.12]" aria-hidden="true" />
-              <PaystoneMark className="pointer-events-none absolute -bottom-10 -right-8 h-56 w-56 rotate-12 opacity-[0.12]" />
+              <PaystoneMark className="pointer-events-none absolute -bottom-10 -right-8 h-56 w-auto rotate-12 opacity-[0.12]" />
               <div className="relative mx-auto max-w-2xl">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-black/60">
                   Prêt à commencer ?

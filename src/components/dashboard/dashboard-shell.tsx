@@ -243,7 +243,7 @@ export function DashboardShell({
             <Menu className="h-[18px] w-[18px]" aria-hidden="true" />
           </button>
           <div className="flex items-center lg:hidden">
-            <PaystoneLogo markClassName="h-7 w-7" wordmarkClassName="text-[17px]" />
+            <PaystoneLogo markClassName="h-7" wordmarkClassName="text-[17px]" />
           </div>
           <h1 className="hidden text-[15px] font-medium text-white lg:block">{pageTitle(pathname)}</h1>
 
